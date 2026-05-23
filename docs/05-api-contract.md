@@ -1,0 +1,426 @@
+# API Contract
+
+## Purpose
+
+This document defines the backend API contract between the Next.js frontend and the FastAPI backend.
+
+The API should stay simple during the MVP. Do not add endpoints unless they are needed for the documented user flow.
+
+## Base URL
+
+Local development:
+
+```txt
+http://localhost:8000
+```
+
+Frontend environment variable:
+
+```txt
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+## Resource Overview
+
+Main resources:
+
+- Fit session
+- Video
+- Extracted frame
+- Selected frame
+- Analysis report
+
+## Fit Session Statuses
+
+```txt
+created
+video_uploaded
+frames_extracted
+frames_selected
+analyzing
+completed
+failed
+```
+
+## Error Response Format
+
+All API errors should return this structure:
+
+```json
+{
+  "error": {
+    "code": "string",
+    "message": "string",
+    "details": {}
+  }
+}
+```
+
+Example:
+
+```json
+{
+  "error": {
+    "code": "INVALID_VIDEO",
+    "message": "The uploaded file is not a supported video format.",
+    "details": {
+      "allowedFormats": ["mp4", "mov", "webm"]
+    }
+  }
+}
+```
+
+## 1. Create Fit Session
+
+```txt
+POST /fits
+```
+
+### Request Body
+
+```json
+{
+  "bikeType": "road",
+  "goal": "balanced",
+  "notes": "First test ride"
+}
+```
+
+### Valid Values
+
+`bikeType`:
+
+```txt
+road
+triathlon_aero
+```
+
+`goal`:
+
+```txt
+comfort
+balanced
+performance
+```
+
+### Response
+
+```json
+{
+  "id": "fit_123",
+  "bikeType": "road",
+  "goal": "balanced",
+  "status": "created",
+  "createdAt": "2026-05-23T20:00:00Z"
+}
+```
+
+## 2. Upload Video
+
+```txt
+POST /fits/{fitId}/video
+```
+
+### Request
+
+Multipart form data:
+
+```txt
+file: video file
+```
+
+### Accepted Formats
+
+```txt
+mp4
+mov
+webm
+```
+
+### Response
+
+```json
+{
+  "fitId": "fit_123",
+  "video": {
+    "id": "video_123",
+    "filename": "ride.mp4",
+    "durationSeconds": 28.4,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080
+  },
+  "status": "video_uploaded"
+}
+```
+
+## 3. Extract Candidate Frames
+
+```txt
+POST /fits/{fitId}/extract-frames
+```
+
+### Request Body
+
+```json
+{
+  "frameCount": 24
+}
+```
+
+### Response
+
+```json
+{
+  "fitId": "fit_123",
+  "status": "frames_extracted",
+  "frames": [
+    {
+      "id": "frame_001",
+      "timestampSeconds": 2.5,
+      "imageUrl": "/static/fits/fit_123/frames/frame_001.jpg"
+    },
+    {
+      "id": "frame_002",
+      "timestampSeconds": 3.5,
+      "imageUrl": "/static/fits/fit_123/frames/frame_002.jpg"
+    }
+  ]
+}
+```
+
+## 4. Save Selected Frames
+
+```txt
+POST /fits/{fitId}/selected-frames
+```
+
+### Request Body
+
+```json
+{
+  "bottomFrameId": "frame_007",
+  "topFrameId": "frame_014",
+  "stableFrameId": "frame_019"
+}
+```
+
+### Response
+
+```json
+{
+  "fitId": "fit_123",
+  "status": "frames_selected",
+  "selectedFrames": {
+    "bottom": "frame_007",
+    "top": "frame_014",
+    "stable": "frame_019"
+  }
+}
+```
+
+## 5. Run Analysis
+
+```txt
+POST /fits/{fitId}/analyze
+```
+
+### Request Body
+
+```json
+{}
+```
+
+### Response
+
+```json
+{
+  "fitId": "fit_123",
+  "status": "completed",
+  "reportId": "report_123"
+}
+```
+
+## 6. Get Fit Session
+
+```txt
+GET /fits/{fitId}
+```
+
+### Response
+
+```json
+{
+  "id": "fit_123",
+  "bikeType": "triathlon_aero",
+  "goal": "balanced",
+  "status": "completed",
+  "createdAt": "2026-05-23T20:00:00Z",
+  "video": {
+    "id": "video_123",
+    "filename": "ride.mp4",
+    "durationSeconds": 28.4,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080
+  },
+  "selectedFrames": {
+    "bottom": "frame_007",
+    "top": "frame_014",
+    "stable": "frame_019"
+  }
+}
+```
+
+## 7. Get Report
+
+```txt
+GET /fits/{fitId}/report
+```
+
+### Response
+
+```json
+{
+  "fitId": "fit_123",
+  "bikeType": "triathlon_aero",
+  "goal": "balanced",
+  "summary": {
+    "status": "needs_adjustment",
+    "message": "Your saddle may be slightly too low based on the selected bottom pedal frame."
+  },
+  "measurements": {
+    "kneeAngleBottom": {
+      "value": 134,
+      "unit": "degrees",
+      "targetRange": {
+        "min": 138,
+        "max": 150
+      },
+      "status": "below_range"
+    },
+    "hipAngleTop": {
+      "value": 49,
+      "unit": "degrees",
+      "targetRange": {
+        "min": 45,
+        "max": 65
+      },
+      "status": "within_range"
+    },
+    "torsoAngle": {
+      "value": 21,
+      "unit": "degrees",
+      "status": "informational"
+    },
+    "shoulderAngle": {
+      "value": 88,
+      "unit": "degrees",
+      "status": "within_range"
+    },
+    "elbowAngle": {
+      "value": 97,
+      "unit": "degrees",
+      "status": "within_range"
+    }
+  },
+  "recommendations": [
+    {
+      "area": "saddle_height",
+      "severity": "medium",
+      "message": "Your knee angle is below the starter target range. Try raising the saddle by 3 to 5 mm, then record again.",
+      "nextAction": "Raise saddle by 3 to 5 mm and repeat analysis."
+    }
+  ],
+  "warnings": [
+    {
+      "code": "STARTER_RANGES",
+      "message": "Target ranges are starter MVP values and should be validated before relying on them."
+    }
+  ],
+  "frames": {
+    "bottom": {
+      "frameId": "frame_007",
+      "imageUrl": "/static/fits/fit_123/frames/frame_007.jpg",
+      "overlayImageUrl": "/static/fits/fit_123/overlays/frame_007.jpg"
+    },
+    "top": {
+      "frameId": "frame_014",
+      "imageUrl": "/static/fits/fit_123/frames/frame_014.jpg",
+      "overlayImageUrl": "/static/fits/fit_123/overlays/frame_014.jpg"
+    },
+    "stable": {
+      "frameId": "frame_019",
+      "imageUrl": "/static/fits/fit_123/frames/frame_019.jpg",
+      "overlayImageUrl": "/static/fits/fit_123/overlays/frame_019.jpg"
+    }
+  }
+}
+```
+
+## 8. Compare Two Sessions
+
+```txt
+GET /fits/compare?beforeFitId={beforeFitId}&afterFitId={afterFitId}
+```
+
+### Response
+
+```json
+{
+  "beforeFitId": "fit_123",
+  "afterFitId": "fit_456",
+  "differences": {
+    "kneeAngleBottom": {
+      "before": 134,
+      "after": 143,
+      "change": 9,
+      "unit": "degrees"
+    },
+    "hipAngleTop": {
+      "before": 49,
+      "after": 52,
+      "change": 3,
+      "unit": "degrees"
+    }
+  },
+  "summary": "The second recording moved the knee angle closer to the starter target range."
+}
+```
+
+## Common Error Codes
+
+```txt
+FIT_NOT_FOUND
+VIDEO_NOT_FOUND
+INVALID_VIDEO
+VIDEO_TOO_LARGE
+FRAMES_NOT_EXTRACTED
+SELECTED_FRAMES_MISSING
+POSE_DETECTION_FAILED
+LOW_LANDMARK_CONFIDENCE
+ANALYSIS_FAILED
+REPORT_NOT_FOUND
+```
+
+## MVP Simplification Option
+
+For a very first local prototype, the entire flow can be collapsed into:
+
+```txt
+POST /analyze
+```
+
+The request accepts:
+
+- Video file.
+- Bike type.
+- Goal.
+
+The response returns:
+
+- Extracted frames.
+- Measurements.
+- Recommendations.
+
+However, for a real web app, the session-based API above is better.
