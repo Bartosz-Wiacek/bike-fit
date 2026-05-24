@@ -1,0 +1,253 @@
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+from app.schemas import (
+    CreateFitSessionRequest,
+    ExtractedFrame,
+    FitReport,
+    FitSession,
+    FitSessionStatus,
+    PoseResult,
+    SaveSelectedFramesRequest,
+    SelectedFrameIds,
+    SelectedFrames,
+    VideoAsset,
+)
+
+
+class StorageService:
+    def __init__(self, data_dir: Path | None = None):
+        self.data_dir = data_dir or Path(__file__).resolve().parents[2] / "data"
+        self.fit_sessions_dir = self.data_dir / "fit_sessions"
+        self.extracted_frames_dir = self.data_dir / "extracted_frames"
+        self.pose_results_dir = self.data_dir / "pose_results"
+        self.reports_dir = self.data_dir / "reports"
+        self.fit_sessions_dir.mkdir(parents=True, exist_ok=True)
+        self.extracted_frames_dir.mkdir(parents=True, exist_ok=True)
+        self.pose_results_dir.mkdir(parents=True, exist_ok=True)
+        self.reports_dir.mkdir(parents=True, exist_ok=True)
+
+    def create_fit_session(self, request: CreateFitSessionRequest) -> FitSession:
+        now = datetime.now(UTC)
+        fit_session = FitSession(
+            id=f"fit_{uuid4().hex[:12]}",
+            bikeType=request.bikeType,
+            goal=request.goal,
+            notes=request.notes,
+            status="created",
+            createdAt=now,
+            updatedAt=now,
+        )
+        self._write_fit_session(fit_session)
+        return fit_session
+
+    def get_fit_session(self, fit_id: str) -> FitSession | None:
+        if not self._is_safe_fit_id(fit_id):
+            return None
+
+        path = self._fit_session_path(fit_id)
+        if not path.exists():
+            return None
+
+        with path.open("r", encoding="utf-8") as file:
+            payload = json.load(file)
+
+        return FitSession.model_validate(payload)
+
+    def attach_video(self, fit_session: FitSession, video: VideoAsset) -> FitSession:
+        updated_fit_session = fit_session.model_copy(
+            update={
+                "status": "video_uploaded",
+                "updatedAt": datetime.now(UTC),
+                "video": video,
+            }
+        )
+        self._write_fit_session(updated_fit_session)
+        return updated_fit_session
+
+    def attach_extracted_frames(
+        self,
+        fit_session: FitSession,
+        frames: list[ExtractedFrame],
+    ) -> FitSession:
+        self._write_extracted_frames(fit_session.id, frames)
+        updated_fit_session = fit_session.model_copy(
+            update={
+                "status": "frames_extracted",
+                "updatedAt": datetime.now(UTC),
+            }
+        )
+        self._write_fit_session(updated_fit_session)
+        return updated_fit_session
+
+    def get_extracted_frames(self, fit_id: str) -> list[ExtractedFrame]:
+        if not self._is_safe_fit_id(fit_id):
+            return []
+
+        path = self._extracted_frames_path(fit_id)
+        if not path.exists():
+            return []
+
+        with path.open("r", encoding="utf-8") as file:
+            payload = json.load(file)
+
+        return [ExtractedFrame.model_validate(frame) for frame in payload]
+
+    def attach_selected_frames(
+        self,
+        fit_session: FitSession,
+        request: SaveSelectedFramesRequest,
+    ) -> FitSession:
+        selected_frame_ids = SelectedFrameIds(
+            bottom=request.bottomFrameId,
+            top=request.topFrameId,
+            stable=request.stableFrameId,
+        )
+        now = datetime.now(UTC)
+        selected_frames = SelectedFrames(
+            fitSessionId=fit_session.id,
+            bottomFrameId=request.bottomFrameId,
+            topFrameId=request.topFrameId,
+            stableFrameId=request.stableFrameId,
+            createdAt=now,
+            updatedAt=now,
+        )
+        self._write_selected_frames(fit_session.id, selected_frames)
+
+        updated_fit_session = fit_session.model_copy(
+            update={
+                "status": "frames_selected",
+                "updatedAt": now,
+                "selectedFrames": selected_frame_ids,
+            }
+        )
+        self._write_fit_session(updated_fit_session)
+        return updated_fit_session
+
+    def attach_pose_results(
+        self,
+        fit_session: FitSession,
+        pose_results: list[PoseResult],
+    ) -> FitSession:
+        self._write_pose_results(fit_session.id, pose_results)
+        updated_fit_session = fit_session.model_copy(update={"updatedAt": datetime.now(UTC)})
+        self._write_fit_session(updated_fit_session)
+        return updated_fit_session
+
+    def attach_report(self, fit_session: FitSession, report: FitReport) -> FitSession:
+        self._write_report(fit_session.id, report)
+        status: FitSessionStatus = "failed" if report.summary and report.summary.status == "failed" else "completed"
+        return self.update_fit_session_status(fit_session, status)
+
+    def update_fit_session_status(
+        self,
+        fit_session: FitSession,
+        status: FitSessionStatus,
+    ) -> FitSession:
+        updated_fit_session = fit_session.model_copy(
+            update={
+                "status": status,
+                "updatedAt": datetime.now(UTC),
+            }
+        )
+        self._write_fit_session(updated_fit_session)
+        return updated_fit_session
+
+    def get_pose_results(self, fit_id: str) -> list[PoseResult]:
+        if not self._is_safe_fit_id(fit_id):
+            return []
+
+        path = self._pose_results_path(fit_id)
+        if not path.exists():
+            return []
+
+        with path.open("r", encoding="utf-8") as file:
+            payload = json.load(file)
+
+        return [PoseResult.model_validate(result) for result in payload]
+
+    def get_report(self, fit_id: str) -> FitReport | None:
+        if not self._is_safe_fit_id(fit_id):
+            return None
+
+        path = self._report_path(fit_id)
+        if not path.exists():
+            return None
+
+        with path.open("r", encoding="utf-8") as file:
+            payload = json.load(file)
+
+        return FitReport.model_validate(payload)
+
+    def _write_fit_session(self, fit_session: FitSession) -> None:
+        path = self._fit_session_path(fit_session.id)
+        tmp_path = path.with_suffix(".tmp")
+        payload = fit_session.model_dump(mode="json", exclude_none=True)
+
+        with tmp_path.open("w", encoding="utf-8") as file:
+            json.dump(payload, file, indent=2)
+            file.write("\n")
+
+        tmp_path.replace(path)
+
+    def _fit_session_path(self, fit_id: str) -> Path:
+        return self.fit_sessions_dir / f"{fit_id}.json"
+
+    def _extracted_frames_path(self, fit_id: str) -> Path:
+        return self.extracted_frames_dir / f"{fit_id}.json"
+
+    def _pose_results_path(self, fit_id: str) -> Path:
+        return self.pose_results_dir / f"{fit_id}.json"
+
+    def _report_path(self, fit_id: str) -> Path:
+        return self.reports_dir / f"{fit_id}.json"
+
+    def _write_extracted_frames(self, fit_id: str, frames: list[ExtractedFrame]) -> None:
+        path = self._extracted_frames_path(fit_id)
+        tmp_path = path.with_suffix(".tmp")
+        payload = [frame.model_dump(mode="json", exclude_none=True) for frame in frames]
+
+        with tmp_path.open("w", encoding="utf-8") as file:
+            json.dump(payload, file, indent=2)
+            file.write("\n")
+
+        tmp_path.replace(path)
+
+    def _write_selected_frames(self, fit_id: str, selected_frames: SelectedFrames) -> None:
+        path = self.data_dir / "selected_frames" / f"{fit_id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = path.with_suffix(".tmp")
+        payload = selected_frames.model_dump(mode="json", exclude_none=True)
+
+        with tmp_path.open("w", encoding="utf-8") as file:
+            json.dump(payload, file, indent=2)
+            file.write("\n")
+
+        tmp_path.replace(path)
+
+    def _write_pose_results(self, fit_id: str, pose_results: list[PoseResult]) -> None:
+        path = self._pose_results_path(fit_id)
+        tmp_path = path.with_suffix(".tmp")
+        payload = [result.model_dump(mode="json", exclude_none=True) for result in pose_results]
+
+        with tmp_path.open("w", encoding="utf-8") as file:
+            json.dump(payload, file, indent=2)
+            file.write("\n")
+
+        tmp_path.replace(path)
+
+    def _write_report(self, fit_id: str, report: FitReport) -> None:
+        path = self._report_path(fit_id)
+        tmp_path = path.with_suffix(".tmp")
+        payload = report.model_dump(mode="json", exclude_none=True)
+
+        with tmp_path.open("w", encoding="utf-8") as file:
+            json.dump(payload, file, indent=2)
+            file.write("\n")
+
+        tmp_path.replace(path)
+
+    def _is_safe_fit_id(self, fit_id: str) -> bool:
+        return bool(fit_id) and all(character.isalnum() or character in {"_", "-"} for character in fit_id)

@@ -1,0 +1,214 @@
+"use client";
+
+import { FormEvent, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BikeType,
+  FitGoal,
+  createFitSession,
+  extractFrames,
+  uploadVideo
+} from "@/lib/api";
+
+const checklist = [
+  "Camera is placed from the side.",
+  "Camera is at saddle or hip height.",
+  "Camera is 2 to 3 meters away.",
+  "Full rider and full bike are visible.",
+  "Lighting is good and the phone is stable.",
+  "The rider holds the target position for at least 10 seconds.",
+  "The video is around 20 to 30 seconds."
+];
+
+const bikeTypeOptions: Array<{ value: BikeType; label: string }> = [
+  { value: "road", label: "Road" },
+  { value: "triathlon_aero", label: "Triathlon / Aero" }
+];
+
+const goalOptions: Array<{ value: FitGoal; label: string }> = [
+  { value: "comfort", label: "Comfort" },
+  { value: "balanced", label: "Balanced" },
+  { value: "performance", label: "Performance" }
+];
+
+export default function NewAnalysisPage() {
+  const router = useRouter();
+  const [bikeType, setBikeType] = useState<BikeType>("road");
+  const [goal, setGoal] = useState<FitGoal>("balanced");
+  const [notes, setNotes] = useState("");
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [fitId, setFitId] = useState<string | null>(null);
+  const [uploadedFilename, setUploadedFilename] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isExtracting, startExtractTransition] = useTransition();
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setStatusMessage(null);
+
+    if (!videoFile) {
+      setError("Select an mp4, mov, or webm video before continuing.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      setStatusMessage("Creating fit session...");
+      const fitSession = await createFitSession({
+        bikeType,
+        goal,
+        notes: notes.trim() ? notes.trim() : null
+      });
+
+      setStatusMessage("Uploading video...");
+      const uploadResponse = await uploadVideo(fitSession.id, videoFile);
+      setFitId(uploadResponse.fitId);
+      setUploadedFilename(uploadResponse.video.filename);
+      setStatusMessage("Video uploaded. Extract candidate frames when ready.");
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? caughtError.message : "Upload failed.");
+      setFitId(null);
+      setUploadedFilename(null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function handleExtractFrames() {
+    if (!fitId) {
+      setError("Create a fit session and upload a video first.");
+      return;
+    }
+
+    setError(null);
+    setStatusMessage("Extracting candidate frames...");
+    startExtractTransition(async () => {
+      try {
+        const response = await extractFrames(fitId, 24);
+        router.push(`/fits/${response.fitId}/frames`);
+      } catch (caughtError) {
+        setError(caughtError instanceof Error ? caughtError.message : "Frame extraction failed.");
+        setStatusMessage(null);
+      }
+    });
+  }
+
+  return (
+    <section className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-clay">New analysis</p>
+
+      <div className="rounded-3xl border border-ink/10 bg-paper/80 p-6">
+        <h2 className="text-lg font-semibold">Before uploading</h2>
+        <p className="mt-3 text-sm leading-6 text-ink/70">
+          Use a side-view indoor trainer video. This tool provides basic measurements only and is
+          not a professional bike fit or medical diagnosis.
+        </p>
+        <ul className="mt-4 space-y-3">
+          {checklist.map((item) => (
+            <li key={item} className="rounded-2xl bg-white/55 p-3 text-sm text-ink/75">
+              {item}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <form onSubmit={handleSubmit} className="rounded-3xl border border-ink/10 bg-paper/80 p-6">
+        <h1 className="text-3xl font-bold tracking-tight">Create fit and upload video</h1>
+        <p className="mt-3 text-sm leading-6 text-ink/70">
+          Create a fit session first, upload the video, then extract candidate frames for manual
+          selection.
+        </p>
+
+        <div className="mt-6 grid gap-5">
+          <label className="grid gap-2 text-sm font-semibold">
+            Bike type
+            <select
+              value={bikeType}
+              onChange={(event) => setBikeType(event.target.value as BikeType)}
+              className="rounded-2xl border border-ink/15 bg-white/70 px-4 py-3 font-normal text-ink outline-none focus:border-clay"
+            >
+              {bikeTypeOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="grid gap-2 text-sm font-semibold">
+            Goal
+            <select
+              value={goal}
+              onChange={(event) => setGoal(event.target.value as FitGoal)}
+              className="rounded-2xl border border-ink/15 bg-white/70 px-4 py-3 font-normal text-ink outline-none focus:border-clay"
+            >
+              {goalOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="grid gap-2 text-sm font-semibold">
+            Optional notes
+            <textarea
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              rows={4}
+              className="resize-none rounded-2xl border border-ink/15 bg-white/70 px-4 py-3 font-normal text-ink outline-none focus:border-clay"
+              placeholder="Example: First baseline fit check"
+            />
+          </label>
+
+          <label className="grid gap-2 text-sm font-semibold">
+            Video file
+            <input
+              type="file"
+              accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
+              onChange={(event) => setVideoFile(event.target.files?.[0] ?? null)}
+              className="rounded-2xl border border-dashed border-ink/25 bg-white/70 px-4 py-3 text-sm font-normal text-ink file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-paper"
+            />
+          </label>
+        </div>
+
+        {error ? (
+          <p className="mt-5 rounded-2xl border border-red-900/20 bg-red-50 px-4 py-3 text-sm text-red-900">
+            {error}
+          </p>
+        ) : null}
+
+        {statusMessage ? (
+          <p className="mt-5 rounded-2xl border border-moss/20 bg-white/60 px-4 py-3 text-sm text-ink/75">
+            {statusMessage}
+          </p>
+        ) : null}
+
+        {uploadedFilename ? (
+          <p className="mt-3 text-sm text-ink/65">Uploaded: {uploadedFilename}</p>
+        ) : null}
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button
+            type="submit"
+            disabled={isSubmitting || isExtracting}
+            className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSubmitting ? "Uploading..." : "Create fit and upload video"}
+          </button>
+          <button
+            type="button"
+            onClick={handleExtractFrames}
+            disabled={!fitId || isSubmitting || isExtracting}
+            className="rounded-full border border-ink/20 px-5 py-3 text-sm font-semibold transition hover:border-ink/50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isExtracting ? "Extracting frames..." : "Extract frames"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

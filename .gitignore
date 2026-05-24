@@ -1,15 +1,58 @@
-# Default ignored files
-/shelf/
-/.idea/workspace.xml
-# Ignored default folder with query files
-/queries/
-# Datasource local storage ignored files
-/dataSources/
-/dataSources.local.xml
-# Editor-based HTTP Client requests
-/httpRequests/
-/.idea/bike-fit.iml
-/.idea/jsLinters/eslint.xml
-/.idea/modules.xml
-/.idea/inspectionProfiles/Project_Default.xml
-/.idea/vcs.xml
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+coverage/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.tsbuildinfo
+.venv/
+venv/
+env/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Local uploads and generated media
+uploads/
+backend/uploads/
+frontend/uploads/
+local-test-videos/
+backend/data/*.json
+backend/data/**/*.json
+backend/data/**/*.tmp
+!backend/data/.gitkeep
+backend/models/*.task
+backend/models/*.tflite
+!backend/models/.gitkeep
+!backend/models/README.md
+
+# Cache and temporary files
+.cache/
+.turbo/
+*.log
+.DS_Store
+
+# IDE and editor files
+.idea/
+.vscode/
+*.iml
+
+# JetBrains default ignored files
+shelf/
+queries/
+dataSources/
+dataSources.local.xml
+httpRequests/
