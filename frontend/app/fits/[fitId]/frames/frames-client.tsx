@@ -48,6 +48,7 @@ export function FramesClient({ fitId }: FramesClientProps) {
   const [fitSession, setFitSession] = useState<FitSession | null>(null);
   const [frames, setFrames] = useState<ExtractedFrame[]>([]);
   const [selectedFrames, setSelectedFrames] = useState<SelectedFrameState>(emptySelection);
+  const [previewFrame, setPreviewFrame] = useState<ExtractedFrame | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,12 +96,41 @@ export function FramesClient({ fitId }: FramesClientProps) {
   const canSave = Boolean(
     selectedFrames.bottomFrameId && selectedFrames.topFrameId && selectedFrames.stableFrameId
   );
+  const previewFrameIndex = previewFrame
+    ? frames.findIndex((frame) => frame.id === previewFrame.id)
+    : -1;
+  const hasPreviousPreviewFrame = previewFrameIndex > 0;
+  const hasNextPreviewFrame = previewFrameIndex >= 0 && previewFrameIndex < frames.length - 1;
 
   function updateSelection(key: SelectionKey, frameId: string) {
     setSelectedFrames((current) => ({
       ...current,
       [key]: frameId
     }));
+  }
+
+  function selectPreviewFrame(key: SelectionKey) {
+    if (!previewFrame) {
+      return;
+    }
+
+    updateSelection(key, previewFrame.id);
+  }
+
+  function showPreviousPreviewFrame() {
+    if (!hasPreviousPreviewFrame) {
+      return;
+    }
+
+    setPreviewFrame(frames[previewFrameIndex - 1]);
+  }
+
+  function showNextPreviewFrame() {
+    if (!hasNextPreviewFrame) {
+      return;
+    }
+
+    setPreviewFrame(frames[previewFrameIndex + 1]);
   }
 
   function handleSaveSelection() {
@@ -158,6 +188,9 @@ export function FramesClient({ fitId }: FramesClientProps) {
       <p className="mt-4 max-w-3xl text-ink/75">
         Fit session <span className="font-mono">{fitId}</span>. Pick the manually selected frames
         used later for pose analysis: bottom pedal, top pedal, and stable riding position.
+      </p>
+      <p className="mt-3 max-w-3xl text-sm text-ink/65">
+        Click any thumbnail to preview it larger, then assign it to bottom, top, or stable.
       </p>
 
       {fitSession ? (
@@ -222,14 +255,7 @@ export function FramesClient({ fitId }: FramesClientProps) {
             <button
               key={frame.id}
               type="button"
-              onClick={() => {
-                const nextEmptySelection = selectionTypes.find(
-                  (selectionType) => !selectedFrames[selectionType.key]
-                );
-                if (nextEmptySelection) {
-                  updateSelection(nextEmptySelection.key, frame.id);
-                }
-              }}
+              onClick={() => setPreviewFrame(frame)}
               className="overflow-hidden rounded-3xl border border-ink/10 bg-paper/80 text-left transition hover:border-ink/40"
             >
               <img
@@ -252,6 +278,86 @@ export function FramesClient({ fitId }: FramesClientProps) {
           );
         })}
       </div>
+
+      {previewFrame ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Preview ${previewFrame.id}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4"
+          onClick={() => setPreviewFrame(null)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-5xl overflow-auto rounded-3xl bg-paper shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 p-4">
+              <div>
+                <h2 className="font-mono text-lg font-bold">{previewFrame.id}</h2>
+                <p className="text-sm text-ink/65">
+                  {previewFrame.timestampSeconds.toFixed(2)} seconds
+                  {previewFrameIndex >= 0 ? ` · ${previewFrameIndex + 1} of ${frames.length}` : ""}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={showPreviousPreviewFrame}
+                  disabled={!hasPreviousPreviewFrame}
+                  className="rounded-full border border-ink/20 px-4 py-2 text-sm font-semibold transition hover:border-ink/50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={showNextPreviewFrame}
+                  disabled={!hasNextPreviewFrame}
+                  className="rounded-full border border-ink/20 px-4 py-2 text-sm font-semibold transition hover:border-ink/50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewFrame(null)}
+                  className="rounded-full border border-ink/20 px-4 py-2 text-sm font-semibold transition hover:border-ink/50"
+                >
+                  Close preview
+                </button>
+              </div>
+            </div>
+
+            <img
+              src={assetUrl(previewFrame.imageUrl)}
+              alt={`${previewFrame.id} at ${previewFrame.timestampSeconds.toFixed(2)} seconds`}
+              className="max-h-[65vh] w-full bg-white/50 object-contain"
+            />
+
+            <div className="grid gap-3 p-4 md:grid-cols-3">
+              {selectionTypes.map((selectionType) => {
+                const isSelected = selectedFrames[selectionType.key] === previewFrame.id;
+
+                return (
+                  <button
+                    key={selectionType.key}
+                    type="button"
+                    onClick={() => selectPreviewFrame(selectionType.key)}
+                    className={`rounded-2xl border px-4 py-3 text-left transition ${
+                      isSelected
+                        ? "border-moss bg-moss/15"
+                        : "border-ink/15 bg-white/60 hover:border-ink/40"
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">{selectionType.title}</span>
+                    <span className="mt-1 block text-xs leading-5 text-ink/65">
+                      {isSelected ? "Selected for this role" : selectionType.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-8 flex flex-wrap gap-3">
         <button

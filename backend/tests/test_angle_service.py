@@ -29,6 +29,12 @@ def test_calculate_angle_duplicate_vertex_point_raises_invalid_angle_error():
         calculate_angle((0, 0), (0, 0), (1, 0))
 
 
+def test_torso_angle_uses_smaller_angle_to_horizontal_for_either_riding_direction():
+    assert torsoAngle({"hip": (0, 0), "shoulder": (1, 0)}) == pytest.approx(0)
+    assert torsoAngle({"hip": (1, 0), "shoulder": (0, 0)}) == pytest.approx(0)
+    assert torsoAngle({"hip": (1, 0), "shoulder": (0, 1)}) == pytest.approx(45)
+
+
 def test_documented_measurement_helpers_use_expected_landmark_points():
     bottom_landmarks = {
         "hip": (0, 0),

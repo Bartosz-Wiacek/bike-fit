@@ -1,5 +1,8 @@
 from datetime import UTC, datetime
-from math import isfinite
+from math import atan2, isfinite
+from pathlib import Path
+
+import cv2
 
 from app.schemas import (
     ExtractedFrame,
@@ -22,6 +25,10 @@ from app.services import angle_service
 from app.services.angle_service import InvalidAngleError
 
 
+ANGLE_COLOR = (69, 106, 182)
+SKELETON_COLOR = (190, 106, 45)
+POINT_COLOR = (45, 143, 91)
+TEXT_COLOR = (20, 27, 23)
 CONFIDENCE_HIGH = 0.8
 CONFIDENCE_MEDIUM = 0.6
 STARTER_WARNING = ReportWarning(
@@ -35,9 +42,20 @@ SANE_RANGES = {
     "shoulderAngle": (30, 160),
     "elbowAngle": (30, 180),
 }
+SKELETON_CONNECTIONS = (
+    ("shoulder", "elbow"),
+    ("elbow", "wrist"),
+    ("shoulder", "hip"),
+    ("hip", "knee"),
+    ("knee", "ankle"),
+)
+BASE_OVERLAY_SIZE = 900
 
 
 class ReportService:
+    def __init__(self, backend_dir: Path | None = None):
+        self.backend_dir = backend_dir or Path(__file__).resolve().parents[2]
+
     def build_report(
         self,
         fit_session: FitSession,
@@ -85,6 +103,7 @@ class ReportService:
         )
         recommendations = self._recommendations(fit_session.id, measurements, now)
         summary = self._summary(measurements, pose_results, recommendations)
+        self._write_angle_overlays(measurements, pose_by_type, frame_by_id)
 
         return FitReport(
             id=f"report_{fit_session.id}",
@@ -407,3 +426,222 @@ class ReportService:
             measurements.shoulderAngle,
             measurements.elbowAngle,
         ]
+
+    def _write_angle_overlays(
+        self,
+        measurements: FitMeasurement,
+        pose_by_type: dict[str, PoseResult],
+        frame_by_id: dict[str, ExtractedFrame],
+    ) -> None:
+        self._write_frame_overlay(
+            pose_by_type.get("bottom"),
+            frame_by_id,
+            [
+                ("kneeAngleBottom", measurements.kneeAngleBottom, ("hip", "knee", "ankle")),
+            ],
+        )
+        self._write_frame_overlay(
+            pose_by_type.get("top"),
+            frame_by_id,
+            [
+                ("hipAngleTop", measurements.hipAngleTop, ("shoulder", "hip", "knee")),
+            ],
+        )
+        self._write_frame_overlay(
+            pose_by_type.get("stable"),
+            frame_by_id,
+            [
+                ("torsoAngle", measurements.torsoAngle, ("horizontal", "hip", "shoulder")),
+                ("shoulderAngle", measurements.shoulderAngle, ("hip", "shoulder", "elbow")),
+                ("elbowAngle", measurements.elbowAngle, ("shoulder", "elbow", "wrist")),
+            ],
+        )
+
+    def _write_frame_overlay(
+        self,
+        pose_result: PoseResult | None,
+        frame_by_id: dict[str, ExtractedFrame],
+        annotations: list[tuple[str, MeasurementValue, tuple[str, str, str]]],
+    ) -> None:
+        if pose_result is None or pose_result.overlayImagePath is None:
+            return
+
+        frame = frame_by_id.get(pose_result.frameId)
+        if frame is None or frame.imagePath is None:
+            return
+
+        image = cv2.imread(str(self.backend_dir / frame.imagePath))
+        if image is None:
+            return
+
+        landmarks = {landmark.name: landmark for landmark in pose_result.landmarks}
+        height, width = image.shape[:2]
+        points = {
+            name: self._pixel_point(landmark, width, height)
+            for name, landmark in landmarks.items()
+        }
+
+        self._draw_skeleton(image, points)
+        for name, measurement, point_names in annotations:
+            if measurement.status == "invalid" and measurement.value == 0:
+                continue
+
+            self._draw_angle_annotation(image, name, measurement, point_names, points)
+
+        output_path = self.backend_dir / pose_result.overlayImagePath
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(output_path), image)
+
+    def _draw_skeleton(self, image, points: dict[str, tuple[int, int]]) -> None:
+        scale = self._overlay_scale(image)
+        line_width = self._scaled(7, scale)
+        outer_radius = self._scaled(18, scale)
+        inner_radius = self._scaled(13, scale)
+        point_width = self._scaled(5, scale)
+
+        for start_name, end_name in SKELETON_CONNECTIONS:
+            start = points.get(start_name)
+            end = points.get(end_name)
+            if start is None or end is None:
+                continue
+
+            cv2.line(image, start, end, SKELETON_COLOR, line_width, cv2.LINE_AA)
+
+        for point in points.values():
+            cv2.circle(image, point, outer_radius, (255, 255, 255), -1, cv2.LINE_AA)
+            cv2.circle(image, point, inner_radius, POINT_COLOR, -1, cv2.LINE_AA)
+            cv2.circle(image, point, outer_radius, POINT_COLOR, point_width, cv2.LINE_AA)
+
+    def _draw_angle_annotation(
+        self,
+        image,
+        name: str,
+        measurement: MeasurementValue,
+        point_names: tuple[str, str, str],
+        points: dict[str, tuple[int, int]],
+    ) -> None:
+        start_name, vertex_name, end_name = point_names
+        vertex = points.get(vertex_name)
+        end = points.get(end_name)
+        if vertex is None or end is None:
+            return
+
+        if start_name == "horizontal":
+            start = (vertex[0] + 80, vertex[1])
+        else:
+            start = points.get(start_name)
+        if start is None:
+            return
+
+        scale = self._overlay_scale(image)
+        angle_width = self._scaled(8, scale)
+        cv2.line(image, start, vertex, ANGLE_COLOR, angle_width, cv2.LINE_AA)
+        cv2.line(image, vertex, end, ANGLE_COLOR, angle_width, cv2.LINE_AA)
+        self._draw_arc(image, start, vertex, end)
+        label_point = self._label_point(start, vertex, end, image.shape[1], image.shape[0])
+        self._draw_label(image, f"{self._short_label(name)} {format(measurement.value, '.1f')}deg", label_point)
+
+    def _draw_arc(
+        self,
+        image,
+        start: tuple[int, int],
+        vertex: tuple[int, int],
+        end: tuple[int, int],
+    ) -> None:
+        scale = self._overlay_scale(image)
+        radius = self._scaled(92, scale)
+        start_angle = self._angle_degrees(vertex, start)
+        end_angle = self._angle_degrees(vertex, end)
+        delta = (end_angle - start_angle + 360) % 360
+        if delta > 180:
+            start_angle, end_angle = end_angle, start_angle
+        if end_angle < start_angle:
+            end_angle += 360
+
+        cv2.ellipse(
+            image,
+            vertex,
+            (radius, radius),
+            0,
+            start_angle,
+            end_angle,
+            ANGLE_COLOR,
+            self._scaled(7, scale),
+            cv2.LINE_AA,
+        )
+
+    def _draw_label(self, image, text: str, point: tuple[int, int]) -> None:
+        scale = self._overlay_scale(image)
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        font_scale = 0.42 * scale
+        thickness = self._scaled(1, scale)
+        padding = self._scaled(5, scale)
+        text_size, baseline = cv2.getTextSize(text, font, font_scale, thickness)
+        x, y = point
+        margin = self._scaled(10, scale)
+        x = max(margin, min(x, image.shape[1] - text_size[0] - padding * 2 - margin))
+        y = max(text_size[1] + padding * 2 + margin, min(y, image.shape[0] - margin))
+        top_left = (x, y - text_size[1] - padding * 2)
+        bottom_right = (x + text_size[0] + padding * 2, y + baseline)
+        cv2.rectangle(image, top_left, bottom_right, (255, 255, 255), -1)
+        cv2.rectangle(image, top_left, bottom_right, ANGLE_COLOR, self._scaled(1, scale))
+        cv2.putText(
+            image,
+            text,
+            (x + padding, y - padding),
+            font,
+            font_scale,
+            TEXT_COLOR,
+            thickness,
+            cv2.LINE_AA,
+        )
+
+    def _label_point(
+        self,
+        start: tuple[int, int],
+        vertex: tuple[int, int],
+        end: tuple[int, int],
+        width: int,
+        height: int,
+    ) -> tuple[int, int]:
+        start_vector = self._unit_vector(vertex, start)
+        end_vector = self._unit_vector(vertex, end)
+        label_vector = (start_vector[0] + end_vector[0], start_vector[1] + end_vector[1])
+        if label_vector == (0.0, 0.0):
+            label_vector = (0.0, -1.0)
+
+        length = max((label_vector[0] ** 2 + label_vector[1] ** 2) ** 0.5, 1.0)
+        offset = self._scaled(150, max(width, height) / BASE_OVERLAY_SIZE)
+        x = int(vertex[0] + (label_vector[0] / length) * offset)
+        y = int(vertex[1] + (label_vector[1] / length) * offset)
+        return max(0, min(x, width - 1)), max(0, min(y, height - 1))
+
+    def _pixel_point(self, landmark: PoseLandmark, width: int, height: int) -> tuple[int, int]:
+        x = min(max(landmark.x, 0.0), 1.0)
+        y = min(max(landmark.y, 0.0), 1.0)
+        return int(x * width), int(y * height)
+
+    def _angle_degrees(self, vertex: tuple[int, int], point: tuple[int, int]) -> float:
+        return (atan2(point[1] - vertex[1], point[0] - vertex[0]) * 180 / 3.141592653589793) % 360
+
+    def _unit_vector(self, start: tuple[int, int], end: tuple[int, int]) -> tuple[float, float]:
+        x = end[0] - start[0]
+        y = end[1] - start[1]
+        length = max((x**2 + y**2) ** 0.5, 1.0)
+        return x / length, y / length
+
+    def _overlay_scale(self, image) -> float:
+        height, width = image.shape[:2]
+        return max(max(width, height) / BASE_OVERLAY_SIZE, 1.0)
+
+    def _scaled(self, value: int, scale: float) -> int:
+        return max(1, int(round(value * scale)))
+
+    def _short_label(self, name: str) -> str:
+        return {
+            "kneeAngleBottom": "knee",
+            "hipAngleTop": "hip",
+            "torsoAngle": "torso",
+            "shoulderAngle": "shoulder",
+            "elbowAngle": "elbow",
+        }[name]

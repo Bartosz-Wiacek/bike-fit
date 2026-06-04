@@ -42,7 +42,8 @@ def torsoAngle(landmarks: LandmarkMap) -> float:
     if delta_x == 0 and delta_y == 0:
         raise InvalidAngleError("Cannot calculate torso angle with duplicate hip and shoulder points.")
 
-    return abs(math.degrees(math.atan2(delta_y, delta_x)))
+    raw_angle = abs(math.degrees(math.atan2(delta_y, delta_x)))
+    return min(raw_angle, 180 - raw_angle)
 
 
 def shoulderAngle(landmarks: LandmarkMap) -> float:
