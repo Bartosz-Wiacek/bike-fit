@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BikeType,
@@ -37,6 +38,7 @@ export default function NewAnalysisPage() {
   const [goal, setGoal] = useState<FitGoal>("balanced");
   const [notes, setNotes] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [hasAcceptedUploadTerms, setHasAcceptedUploadTerms] = useState(false);
   const [fitId, setFitId] = useState<string | null>(null);
   const [uploadedFilename, setUploadedFilename] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +53,11 @@ export default function NewAnalysisPage() {
 
     if (!videoFile) {
       setError("Select an mp4, mov, or webm video before continuing.");
+      return;
+    }
+
+    if (!hasAcceptedUploadTerms) {
+      setError("Confirm the upload terms before continuing.");
       return;
     }
 
@@ -104,7 +111,8 @@ export default function NewAnalysisPage() {
         <h2 className="text-lg font-semibold">Before uploading</h2>
         <p className="mt-3 text-sm leading-6 text-ink/70">
           Use a side-view indoor trainer video. This tool provides basic measurements only and is
-          not a professional bike fit or medical diagnosis.
+          not a professional bike fit or medical diagnosis. The app is not intended for minors, and
+          this MVP does not provide a parental or guardian consent flow.
         </p>
         <ul className="mt-4 space-y-3">
           {checklist.map((item) => (
@@ -173,6 +181,41 @@ export default function NewAnalysisPage() {
               className="rounded-2xl border border-dashed border-ink/25 bg-white/70 px-4 py-3 text-sm font-normal text-ink file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-paper"
             />
           </label>
+
+          <div className="rounded-2xl border border-ink/15 bg-white/70 p-4">
+            <div className="flex gap-3">
+              <input
+                id="upload-confirmation"
+                type="checkbox"
+                required
+                checked={hasAcceptedUploadTerms}
+                onChange={(event) => setHasAcceptedUploadTerms(event.target.checked)}
+                aria-describedby="upload-confirmation-help"
+                className="mt-1 h-4 w-4 rounded border-ink/30 text-ink accent-ink"
+              />
+              <div className="space-y-2 text-sm leading-6 text-ink/75">
+                <label htmlFor="upload-confirmation" className="font-semibold text-ink">
+                  I confirm that I am at least 18, I have the right to upload this video, the video
+                  does not include children, bystanders, or unnecessary sensitive information, and I
+                  agree to the Terms and Privacy Policy.
+                </label>
+                <p id="upload-confirmation-help">
+                  Review the{" "}
+                  <Link href="/terms" className="font-semibold text-ink underline-offset-4 hover:underline">
+                    Terms
+                  </Link>{" "}
+                  and{" "}
+                  <Link
+                    href="/privacy"
+                    className="font-semibold text-ink underline-offset-4 hover:underline"
+                  >
+                    Privacy Policy
+                  </Link>{" "}
+                  before uploading. Minors must not use this MVP.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
         {error ? (

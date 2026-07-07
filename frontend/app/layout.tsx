@@ -39,8 +39,18 @@ export default function RootLayout({
             </nav>
           </header>
           <main className="flex-1 py-10">{children}</main>
-          <footer className="border-t border-ink/15 py-5 text-sm text-ink/70">
-            Basic side-view measurements only. Not a professional bike fit or medical diagnosis.
+          <footer className="flex flex-col gap-3 border-t border-ink/15 py-5 text-sm text-ink/70 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              Basic side-view measurements only. Not a professional bike fit or medical diagnosis.
+            </span>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/terms" className="font-semibold text-ink transition hover:text-clay">
+                Terms
+              </Link>
+              <Link href="/privacy" className="font-semibold text-ink transition hover:text-clay">
+                Privacy Policy
+              </Link>
+            </div>
           </footer>
         </div>
       </body>
