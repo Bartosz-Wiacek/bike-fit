@@ -7,8 +7,12 @@ import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions
 from mediapipe.tasks.python.vision import PoseLandmarker, PoseLandmarkerOptions, RunningMode
 
-REQUIRED_SIDE_LANDMARKS = ("shoulder", "elbow", "wrist", "hip", "knee", "ankle")
-SIDE_PREFIXES = ("left", "right")
+from app.services.side_selection import (
+    LOW_CONFIDENCE_THRESHOLD,
+    REQUIRED_SIDE_LANDMARKS,
+    select_session_side,
+)
+
 SKELETON_CONNECTIONS = (
     ("shoulder", "elbow"),
     ("elbow", "wrist"),
@@ -98,6 +102,11 @@ class PoseService:
         image_path: str | Path,
         overlay_path: str | Path | None = None,
     ) -> PoseDetectionResult:
+        landmarks = self.detect_landmarks(image_path)
+        selected_side = self._select_visible_side(landmarks)
+        return self.compose_result(image_path, landmarks, selected_side, overlay_path=overlay_path)
+
+    def detect_landmarks(self, image_path: str | Path) -> dict[str, PoseLandmark]:
         image_path = Path(image_path)
         image_bgr = cv2.imread(str(image_path))
         if image_bgr is None:
@@ -122,6 +131,18 @@ class PoseService:
             result = landmarker.detect(image)
 
         if not result.pose_landmarks:
+            return {}
+
+        return self._normalize_landmarks(result.pose_landmarks[0])
+
+    def compose_result(
+        self,
+        image_path: str | Path,
+        landmarks: dict[str, PoseLandmark],
+        selected_side: str | None,
+        overlay_path: str | Path | None = None,
+    ) -> PoseDetectionResult:
+        if not landmarks:
             return PoseDetectionResult(
                 selectedSide=None,
                 landmarks=[],
@@ -132,19 +153,19 @@ class PoseService:
                 overlayImagePath=None,
             )
 
-        landmarks = self._normalize_landmarks(result.pose_landmarks[0])
-        selected_side = self._select_visible_side(landmarks)
         selected_landmarks = self._generic_side_landmarks(landmarks, selected_side)
         average_confidence = self._average_confidence(selected_landmarks.values())
         warnings = self._warnings(selected_landmarks)
 
         written_overlay_path = None
         if overlay_path is not None:
-            written_overlay_path = self._write_overlay(
-                image_bgr=image_bgr,
-                selected_landmarks=selected_landmarks,
-                overlay_path=Path(overlay_path),
-            )
+            image_bgr = cv2.imread(str(Path(image_path)))
+            if image_bgr is not None:
+                written_overlay_path = self._write_overlay(
+                    image_bgr=image_bgr,
+                    selected_landmarks=selected_landmarks,
+                    overlay_path=Path(overlay_path),
+                )
 
         return PoseDetectionResult(
             selectedSide=selected_side,
@@ -155,6 +176,9 @@ class PoseService:
             warnings=warnings,
             overlayImagePath=written_overlay_path,
         )
+
+    def visibility_map(self, landmarks: dict[str, PoseLandmark]) -> dict[str, float]:
+        return {name: landmark.visibility or 0.0 for name, landmark in landmarks.items()}
 
     def _normalize_landmarks(self, raw_landmarks) -> dict[str, PoseLandmark]:
         landmarks: dict[str, PoseLandmark] = {}
@@ -176,16 +200,7 @@ class PoseService:
         return landmarks
 
     def _select_visible_side(self, landmarks: dict[str, PoseLandmark]) -> str | None:
-        side_confidences = {
-            side: self._average_confidence(
-                landmarks[f"{side}_{landmark_name}"]
-                for landmark_name in REQUIRED_SIDE_LANDMARKS
-                if f"{side}_{landmark_name}" in landmarks
-            )
-            for side in SIDE_PREFIXES
-        }
-        selected_side, confidence = max(side_confidences.items(), key=lambda item: item[1])
-        return selected_side if confidence > 0 else None
+        return select_session_side([self.visibility_map(landmarks)]).side
 
     def _generic_side_landmarks(
         self,
@@ -235,7 +250,7 @@ class PoseService:
         low_confidence = [
             landmark_name
             for landmark_name, landmark in selected_landmarks.items()
-            if (landmark.visibility or 0.0) < 0.6
+            if (landmark.visibility or 0.0) < LOW_CONFIDENCE_THRESHOLD
         ]
         if low_confidence:
             warnings.append(f"LOW_LANDMARK_CONFIDENCE:{','.join(low_confidence)}")

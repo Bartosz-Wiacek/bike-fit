@@ -4,6 +4,11 @@ from pathlib import Path
 from app.api.errors import APIErrorException
 from app.schemas import ExtractedFrame, FitSession, FrameType, PoseLandmark, PoseResult
 from app.services.pose_service import PoseDetectionError, PoseService
+from app.services.side_selection import SideSelection, select_session_side
+
+# Bump whenever angle, side-selection, or confidence logic changes so cached
+# pose results from an older engine are re-analyzed instead of reused.
+ANALYSIS_VERSION = "0.2.0"
 
 
 class AnalysisService:
@@ -47,21 +52,46 @@ class AnalysisService:
                 details={"fitId": fit_session.id, "missingFrameIds": missing_frame_ids},
             )
 
-        now = datetime.now(UTC)
-        pose_results: list[PoseResult] = []
+        image_paths: dict[FrameType, Path] = {}
+        detected_landmarks: dict[FrameType, dict[str, PoseLandmark]] = {}
         for frame_type, frame_id in selected_frame_ids.items():
             frame = frame_by_id[frame_id]
-            pose_results.append(self._analyze_frame(fit_session, frame, frame_type, now))
+            image_path = self._frame_image_path(fit_session, frame)
+            image_paths[frame_type] = image_path
+            try:
+                detected_landmarks[frame_type] = self.pose_service.detect_landmarks(image_path)
+            except PoseDetectionError as exc:
+                raise APIErrorException(
+                    code="POSE_DETECTION_FAILED",
+                    message="Pose detection could not run for a selected frame.",
+                    status_code=400,
+                    details={"fitId": fit_session.id, "frameId": frame.id, "reason": str(exc)},
+                ) from exc
 
-        return pose_results
+        # One camera records the whole session, so one body side is chosen
+        # across all selected frames instead of per frame.
+        side_selection = select_session_side(
+            [
+                self.pose_service.visibility_map(detected_landmarks[frame_type])
+                for frame_type in selected_frame_ids
+            ]
+        )
 
-    def _analyze_frame(
-        self,
-        fit_session: FitSession,
-        frame: ExtractedFrame,
-        frame_type: FrameType,
-        created_at: datetime,
-    ) -> PoseResult:
+        now = datetime.now(UTC)
+        return [
+            self._build_pose_result(
+                fit_session=fit_session,
+                frame=frame_by_id[frame_id],
+                frame_type=frame_type,
+                landmarks=detected_landmarks[frame_type],
+                image_path=image_paths[frame_type],
+                side_selection=side_selection,
+                created_at=now,
+            )
+            for frame_type, frame_id in selected_frame_ids.items()
+        ]
+
+    def _frame_image_path(self, fit_session: FitSession, frame: ExtractedFrame) -> Path:
         if frame.imagePath is None:
             raise APIErrorException(
                 code="ANALYSIS_FAILED",
@@ -79,19 +109,29 @@ class AnalysisService:
                 details={"fitId": fit_session.id, "frameId": frame.id},
             )
 
+        return image_path
+
+    def _build_pose_result(
+        self,
+        fit_session: FitSession,
+        frame: ExtractedFrame,
+        frame_type: FrameType,
+        landmarks: dict[str, PoseLandmark],
+        image_path: Path,
+        side_selection: SideSelection,
+        created_at: datetime,
+    ) -> PoseResult:
         overlay_filename = f"{frame.id}.jpg"
         overlay_path = self.backend_dir / "uploads" / fit_session.id / "overlays" / overlay_filename
         overlay_image_url = f"/static/fits/{fit_session.id}/overlays/{overlay_filename}"
 
-        try:
-            detection_result = self.pose_service.detect_pose(image_path, overlay_path=overlay_path)
-        except PoseDetectionError as exc:
-            raise APIErrorException(
-                code="POSE_DETECTION_FAILED",
-                message="Pose detection could not run for a selected frame.",
-                status_code=400,
-                details={"fitId": fit_session.id, "frameId": frame.id, "reason": str(exc)},
-            ) from exc
+        detection_result = self.pose_service.compose_result(
+            image_path,
+            landmarks,
+            side_selection.side,
+            overlay_path=overlay_path,
+        )
+        side_warnings = side_selection.warnings if landmarks else []
 
         overlay_image_path = None
         if detection_result.overlayImagePath is not None:
@@ -115,8 +155,10 @@ class AnalysisService:
                 for landmark in detection_result.selectedLandmarks.values()
             ],
             averageConfidence=round(detection_result.averageConfidence, 6),
-            valid=detection_result.valid,
-            warnings=detection_result.warnings,
+            valid=detection_result.valid and not side_warnings,
+            warnings=detection_result.warnings + side_warnings,
+            selectedSide=detection_result.selectedSide,
+            analysisVersion=ANALYSIS_VERSION,
             overlayImagePath=overlay_image_path,
             overlayImageUrl=overlay_image_url if overlay_image_path is not None else None,
             createdAt=created_at,

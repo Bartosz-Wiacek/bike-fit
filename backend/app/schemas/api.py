@@ -222,6 +222,8 @@ class PoseResult(APIModel):
     averageConfidence: float
     valid: bool
     warnings: list[str]
+    selectedSide: str | None = None
+    analysisVersion: str | None = None
     overlayImagePath: str | None = None
     overlayImageUrl: str | None = None
     createdAt: datetime
@@ -303,6 +305,7 @@ class FitReport(APIModel):
     summaryStatus: ReportStatus | None = None
     summaryMessage: str | None = None
     summary: ReportSummary | None = None
+    selectedSide: str | None = None
     measurements: FitMeasurement
     recommendations: list[Recommendation]
     warnings: list[ReportWarning]

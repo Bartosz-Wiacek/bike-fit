@@ -22,7 +22,7 @@ from app.schemas import (
     UploadVideoResponse,
     VideoAssetResponse,
 )
-from app.services.analysis_service import AnalysisService
+from app.services.analysis_service import ANALYSIS_VERSION, AnalysisService
 from app.services.frame_service import FrameService
 from app.services.pose_service import PoseService
 from app.services.report_service import ReportService
@@ -348,6 +348,9 @@ def _pose_results_match_selection(fit_session, pose_results: list[PoseResult]) -
         "top": fit_session.selectedFrames.top,
         "stable": fit_session.selectedFrames.stable,
     }
+    if any(result.analysisVersion != ANALYSIS_VERSION for result in pose_results):
+        return False
+
     actual = {result.frameType: result.frameId for result in pose_results}
     return all(actual.get(frame_type) == frame_id for frame_type, frame_id in expected.items())
 
@@ -389,7 +392,6 @@ def _measurement_response(measurement: MeasurementValue) -> MeasurementValue:
             "frameId": None,
             "targetMin": None,
             "targetMax": None,
-            "confidence": None,
         }
     )
 

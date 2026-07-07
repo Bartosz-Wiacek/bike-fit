@@ -183,9 +183,22 @@ function MeasurementCard({
           <h3 className="font-semibold">{label}</h3>
           <p className="mt-1 text-sm text-ink/65">{description}</p>
         </div>
-        <span className="rounded-full bg-white/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-ink/70">
-          {formatToken(measurement.status)}
-        </span>
+        <div className="flex flex-col items-end gap-2">
+          <span className="rounded-full bg-white/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-ink/70">
+            {formatToken(measurement.status)}
+          </span>
+          {measurement.confidence ? (
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] ${
+                measurement.confidence === "low"
+                  ? "bg-amber-100 text-amber-900"
+                  : "bg-white/70 text-ink/70"
+              }`}
+            >
+              {measurement.confidence} confidence
+            </span>
+          ) : null}
+        </div>
       </div>
 
       <p className="mt-5 text-4xl font-bold tracking-tight">

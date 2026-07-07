@@ -98,6 +98,8 @@ export type MeasurementName =
   | "shoulderAngle"
   | "elbowAngle";
 
+export type MeasurementConfidence = "high" | "medium" | "low";
+
 export type MeasurementValue = {
   value: number;
   unit: "degrees";
@@ -106,6 +108,7 @@ export type MeasurementValue = {
     max: number;
   } | null;
   status: MeasurementStatus;
+  confidence?: MeasurementConfidence | null;
 };
 
 export type Recommendation = {

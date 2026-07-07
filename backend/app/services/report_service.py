@@ -23,6 +23,7 @@ from app.schemas import (
 )
 from app.services import angle_service
 from app.services.angle_service import InvalidAngleError
+from app.services.side_selection import BOTH_SIDES_LOW_CONFIDENCE
 
 
 ANGLE_COLOR = (69, 106, 182)
@@ -42,6 +43,33 @@ SANE_RANGES = {
     "shoulderAngle": (30, 160),
     "elbowAngle": (30, 180),
 }
+MEASUREMENT_LANDMARKS = {
+    "kneeAngleBottom": ("hip", "knee", "ankle"),
+    "hipAngleTop": ("shoulder", "hip", "knee"),
+    "torsoAngle": ("hip", "shoulder"),
+    "shoulderAngle": ("hip", "shoulder", "elbow"),
+    "elbowAngle": ("shoulder", "elbow", "wrist"),
+}
+# First bucket whose threshold the value meets (>=) wins; None marks the
+# very-aggressive catch-all. Labels follow docs/07-pose-analysis-spec.md.
+TORSO_BUCKETS = {
+    "road": (
+        (35.0, "upright"),
+        (25.0, "moderate"),
+        (15.0, "aggressive"),
+        (None, "very aggressive"),
+    ),
+    "triathlon_aero": (
+        (25.0, "upright for aero"),
+        (15.0, "moderate aero"),
+        (8.0, "aggressive aero"),
+        (None, "very aggressive aero"),
+    ),
+}
+LOW_CONFIDENCE_NOTE = (
+    "Landmark confidence was low for this measurement, "
+    "so treat it as a tentative signal and consider recording again."
+)
 SKELETON_CONNECTIONS = (
     ("shoulder", "elbow"),
     ("elbow", "wrist"),
@@ -50,6 +78,14 @@ SKELETON_CONNECTIONS = (
     ("knee", "ankle"),
 )
 BASE_OVERLAY_SIZE = 900
+
+
+def bucket_confidence(min_visibility: float) -> MeasurementConfidence:
+    if min_visibility >= CONFIDENCE_HIGH:
+        return "high"
+    if min_visibility >= CONFIDENCE_MEDIUM:
+        return "medium"
+    return "low"
 
 
 class ReportService:
@@ -76,6 +112,7 @@ class ReportService:
                 pose_result=pose_by_type.get("bottom"),
                 target_range=(138, 150),
                 calculator=angle_service.kneeAngleBottom,
+                frame=self._frame_for(pose_by_type.get("bottom"), frame_by_id),
             ),
             hipAngleTop=self._angle_measurement(
                 name="hipAngleTop",
@@ -83,14 +120,19 @@ class ReportService:
                 pose_result=pose_by_type.get("top"),
                 target_range=(45, 65) if fit_session.bikeType == "triathlon_aero" else (50, 70),
                 calculator=angle_service.hipAngleTop,
+                frame=self._frame_for(pose_by_type.get("top"), frame_by_id),
             ),
-            torsoAngle=self._torso_measurement(pose_by_type.get("stable"), fit_session.bikeType),
+            torsoAngle=self._torso_measurement(
+                pose_by_type.get("stable"),
+                self._frame_for(pose_by_type.get("stable"), frame_by_id),
+            ),
             shoulderAngle=self._angle_measurement(
                 name="shoulderAngle",
                 frame_type="stable",
                 pose_result=pose_by_type.get("stable"),
                 target_range=(75, 105),
                 calculator=angle_service.shoulderAngle,
+                frame=self._frame_for(pose_by_type.get("stable"), frame_by_id),
             ),
             elbowAngle=self._angle_measurement(
                 name="elbowAngle",
@@ -98,10 +140,11 @@ class ReportService:
                 pose_result=pose_by_type.get("stable"),
                 target_range=(80, 110),
                 calculator=angle_service.elbowAngle,
+                frame=self._frame_for(pose_by_type.get("stable"), frame_by_id),
             ),
             createdAt=now,
         )
-        recommendations = self._recommendations(fit_session.id, measurements, now)
+        recommendations = self._recommendations(fit_session.id, measurements, fit_session.bikeType, now)
         summary = self._summary(measurements, pose_results, recommendations)
         self._write_angle_overlays(measurements, pose_by_type, frame_by_id)
 
@@ -115,6 +158,7 @@ class ReportService:
             summaryStatus=summary.status,
             summaryMessage=summary.message,
             summary=summary,
+            selectedSide=next((result.selectedSide for result in pose_results if result.selectedSide), None),
             measurements=measurements,
             recommendations=recommendations,
             warnings=warnings,
@@ -129,17 +173,19 @@ class ReportService:
         pose_result: PoseResult | None,
         target_range: tuple[float, float],
         calculator,
+        frame: ExtractedFrame | None,
     ) -> MeasurementValue:
         target_min, target_max = target_range
         if pose_result is None:
             return self._invalid_measurement(None, target_range)
 
-        landmarks = self._landmark_points(pose_result.landmarks)
+        landmarks = self._landmark_points(pose_result.landmarks, frame)
         try:
             value = round(calculator(landmarks), 1)
         except (KeyError, InvalidAngleError):
             return self._invalid_measurement(pose_result.frameId, target_range)
 
+        confidence = self._measurement_confidence(pose_result, MEASUREMENT_LANDMARKS[name])
         if not self._is_sane(name, value):
             return MeasurementValue(
                 value=value,
@@ -149,7 +195,7 @@ class ReportService:
                 targetRange=TargetRange(min=target_min, max=target_max),
                 targetMin=target_min,
                 targetMax=target_max,
-                confidence=self._confidence(pose_result),
+                confidence=confidence,
             )
 
         return MeasurementValue(
@@ -160,14 +206,18 @@ class ReportService:
             targetRange=TargetRange(min=target_min, max=target_max),
             targetMin=target_min,
             targetMax=target_max,
-            confidence=self._confidence(pose_result),
+            confidence=confidence,
         )
 
-    def _torso_measurement(self, pose_result: PoseResult | None, bike_type: str) -> MeasurementValue:
+    def _torso_measurement(
+        self,
+        pose_result: PoseResult | None,
+        frame: ExtractedFrame | None,
+    ) -> MeasurementValue:
         if pose_result is None:
             return self._invalid_measurement(None, None)
 
-        landmarks = self._landmark_points(pose_result.landmarks)
+        landmarks = self._landmark_points(pose_result.landmarks, frame)
         try:
             value = round(angle_service.torsoAngle(landmarks), 1)
         except (KeyError, InvalidAngleError):
@@ -179,8 +229,17 @@ class ReportService:
             unit="degrees",
             frameId=pose_result.frameId,
             status=status,
-            confidence=self._confidence(pose_result),
+            confidence=self._measurement_confidence(pose_result, MEASUREMENT_LANDMARKS["torsoAngle"]),
         )
+
+    def _frame_for(
+        self,
+        pose_result: PoseResult | None,
+        frame_by_id: dict[str, ExtractedFrame],
+    ) -> ExtractedFrame | None:
+        if pose_result is None:
+            return None
+        return frame_by_id.get(pose_result.frameId)
 
     def _invalid_measurement(
         self,
@@ -203,6 +262,7 @@ class ReportService:
         self,
         fit_id: str,
         measurements: FitMeasurement,
+        bike_type: str,
         created_at: datetime,
     ) -> list[Recommendation]:
         recommendations: list[Recommendation] = []
@@ -270,19 +330,14 @@ class ReportService:
             ),
             created_at=created_at,
         )
-        if self._torso_is_very_aggressive(measurements.torsoAngle):
-            recommendations.append(
-                Recommendation(
-                    id=f"rec_{fit_id}_torsoAngle",
-                    fitSessionId=fit_id,
-                    area="torso_position",
-                    severity="info",
-                    message="Your torso angle is very aggressive by the starter interpretation.",
-                    nextAction="Confirm that breathing, comfort, and power feel sustainable.",
-                    relatedMeasurement="torsoAngle",
-                    createdAt=created_at,
-                )
-            )
+        torso_recommendation = self._torso_recommendation(
+            fit_id,
+            measurements.torsoAngle,
+            bike_type,
+            created_at,
+        )
+        if torso_recommendation is not None:
+            recommendations.append(torso_recommendation)
         if any(self._is_low_confidence(measurement) for measurement in self._measurement_values(measurements)):
             recommendations.append(
                 Recommendation(
@@ -314,18 +369,65 @@ class ReportService:
             return
 
         message, next_action = below if measurement.status == "below_range" else above
+        # No strong recommendations from low-confidence data: keep the finding
+        # tied to the measurement, but soften it and ask for a re-recording.
+        low_confidence = self._is_low_confidence(measurement)
+        if low_confidence:
+            message = f"{message} {LOW_CONFIDENCE_NOTE}"
         recommendations.append(
             Recommendation(
                 id=f"rec_{fit_id}_{measurement_name}",
                 fitSessionId=fit_id,
                 area=area,
-                severity="medium",
+                severity="low" if low_confidence else "medium",
                 message=message,
                 nextAction=next_action,
                 relatedMeasurement=measurement_name,
                 createdAt=created_at,
             )
         )
+
+    def _torso_recommendation(
+        self,
+        fit_id: str,
+        measurement: MeasurementValue,
+        bike_type: str,
+        created_at: datetime,
+    ) -> Recommendation | None:
+        if measurement.status != "informational":
+            return None
+
+        label, very_aggressive = self._torso_interpretation(measurement.value, bike_type)
+        bike_label = "triathlon/aero" if bike_type == "triathlon_aero" else "road"
+        message = (
+            f"Your torso angle of {measurement.value} degrees is in the {label} range "
+            f"of the starter interpretation for {bike_label} riding."
+        )
+        if self._is_low_confidence(measurement):
+            message = f"{message} {LOW_CONFIDENCE_NOTE}"
+
+        return Recommendation(
+            id=f"rec_{fit_id}_torsoAngle",
+            fitSessionId=fit_id,
+            area="torso_position",
+            severity="info",
+            message=message,
+            nextAction=(
+                "Confirm that breathing, comfort, and power feel sustainable."
+                if very_aggressive
+                else None
+            ),
+            relatedMeasurement="torsoAngle",
+            createdAt=created_at,
+        )
+
+    def _torso_interpretation(self, value: float, bike_type: str) -> tuple[str, bool]:
+        buckets = TORSO_BUCKETS.get(bike_type, TORSO_BUCKETS["road"])
+        for threshold, label in buckets:
+            if threshold is None or value >= threshold:
+                return label, threshold is None
+
+        return buckets[-1][1], True
 
     def _summary(
         self,
@@ -381,18 +483,59 @@ class ReportService:
 
     def _report_warnings(self, pose_results: list[PoseResult]) -> list[ReportWarning]:
         warnings = [STARTER_WARNING]
+        seen_session_codes: set[str] = set()
         for result in pose_results:
             for warning in result.warnings:
+                code, _, detail = warning.partition(":")
+                if code == BOTH_SIDES_LOW_CONFIDENCE:
+                    # Session-wide warning stamped on every frame; report it once.
+                    if code in seen_session_codes:
+                        continue
+                    seen_session_codes.add(code)
+
                 warnings.append(
                     ReportWarning(
-                        code=warning.split(":", 1)[0],
-                        message=f"{warning} in the selected {result.frameType} frame.",
+                        code=code,
+                        message=self._humanize_warning(code, detail, result.frameType),
                     )
                 )
         return warnings
 
-    def _landmark_points(self, landmarks: list[PoseLandmark]) -> dict[str, tuple[float, float]]:
-        return {landmark.name: (landmark.x, landmark.y) for landmark in landmarks}
+    def _humanize_warning(self, code: str, detail: str, frame_type: str) -> str:
+        names = detail.replace(",", ", ")
+        if code == "MISSING_LANDMARKS":
+            return (
+                f"Some landmarks ({names}) could not be detected in the selected "
+                f"{frame_type} frame, so related measurements may be invalid."
+            )
+        if code == "LOW_LANDMARK_CONFIDENCE":
+            return (
+                f"Landmark confidence was low for {names} in the selected "
+                f"{frame_type} frame, so related measurements may be less reliable."
+            )
+        if code == "POSE_DETECTION_FAILED":
+            return f"No rider pose could be detected in the selected {frame_type} frame."
+        if code == BOTH_SIDES_LOW_CONFIDENCE:
+            return (
+                "Both body sides had low landmark confidence, so the analysis may be "
+                "less reliable. Record again with a clear side view if possible."
+            )
+        return f"A recording quality issue ({code}) was detected in the selected {frame_type} frame."
+
+    def _landmark_points(
+        self,
+        landmarks: list[PoseLandmark],
+        frame: ExtractedFrame | None,
+    ) -> dict[str, tuple[float, float]]:
+        # MediaPipe coordinates are normalized per axis, so angles must be
+        # computed in pixel space or non-square frames distort them.
+        if frame is None or not frame.width or not frame.height:
+            return {landmark.name: (landmark.x, landmark.y) for landmark in landmarks}
+
+        return {
+            landmark.name: (landmark.x * frame.width, landmark.y * frame.height)
+            for landmark in landmarks
+        }
 
     def _range_status(self, value: float, target_min: float, target_max: float) -> MeasurementStatus:
         if value < target_min:
@@ -401,12 +544,16 @@ class ReportService:
             return "above_range"
         return "within_range"
 
-    def _confidence(self, pose_result: PoseResult) -> MeasurementConfidence:
-        if pose_result.averageConfidence >= CONFIDENCE_HIGH:
-            return "high"
-        if pose_result.averageConfidence >= CONFIDENCE_MEDIUM:
-            return "medium"
-        return "low"
+    def _measurement_confidence(
+        self,
+        pose_result: PoseResult,
+        landmark_names: tuple[str, ...],
+    ) -> MeasurementConfidence:
+        visibilities = {
+            landmark.name: landmark.visibility or 0.0
+            for landmark in pose_result.landmarks
+        }
+        return bucket_confidence(min(visibilities.get(name, 0.0) for name in landmark_names))
 
     def _is_low_confidence(self, measurement: MeasurementValue) -> bool:
         return measurement.confidence == "low"
@@ -414,9 +561,6 @@ class ReportService:
     def _is_sane(self, name: str, value: float) -> bool:
         minimum, maximum = SANE_RANGES[name]
         return isfinite(value) and minimum <= value <= maximum
-
-    def _torso_is_very_aggressive(self, measurement: MeasurementValue) -> bool:
-        return measurement.status == "informational" and measurement.value < 15
 
     def _measurement_values(self, measurements: FitMeasurement) -> list[MeasurementValue]:
         return [
