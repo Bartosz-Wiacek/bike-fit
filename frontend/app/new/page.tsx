@@ -46,8 +46,22 @@ export default function NewAnalysisPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isExtracting, startExtractTransition] = useTransition();
 
+  function handleVideoFileChange(file: File | null) {
+    setVideoFile(file);
+    // A new file starts a fresh session, so clear any prior upload state and
+    // re-enable the submit button (which stays disabled after a success).
+    setFitId(null);
+    setUploadedFilename(null);
+    setStatusMessage(null);
+    setError(null);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
+
     setError(null);
     setStatusMessage(null);
 
@@ -177,7 +191,7 @@ export default function NewAnalysisPage() {
             <input
               type="file"
               accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
-              onChange={(event) => setVideoFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => handleVideoFileChange(event.target.files?.[0] ?? null)}
               className="rounded-2xl border border-dashed border-ink/25 bg-white/70 px-4 py-3 text-sm font-normal text-ink file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-paper"
             />
           </label>
@@ -237,10 +251,10 @@ export default function NewAnalysisPage() {
         <div className="mt-6 flex flex-wrap gap-3">
           <button
             type="submit"
-            disabled={isSubmitting || isExtracting}
+            disabled={isSubmitting || isExtracting || fitId !== null}
             className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting ? "Uploading..." : "Create fit and upload video"}
+            {isSubmitting ? "Uploading..." : fitId ? "Video uploaded" : "Create fit and upload video"}
           </button>
           <button
             type="button"

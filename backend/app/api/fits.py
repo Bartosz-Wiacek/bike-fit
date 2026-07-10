@@ -151,9 +151,6 @@ def analyze_fit_session(fit_id: str) -> AnalyzeFitResponse:
         pose_results = _get_or_create_pose_results(fit_session, frames)
         report = report_service.build_report(fit_session, frames, pose_results)
         updated_fit_session = storage_service.attach_report(fit_session, report)
-    except APIErrorException:
-        storage_service.update_fit_session_status(fit_session, "failed")
-        raise
     except Exception:
         storage_service.update_fit_session_status(fit_session, "failed")
         raise

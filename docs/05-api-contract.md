@@ -268,9 +268,20 @@ GET /fits/{fitId}
     "bottom": "frame_007",
     "top": "frame_014",
     "stable": "frame_019"
-  }
+  },
+  "frames": [
+    {
+      "id": "frame_001",
+      "timestampSeconds": 2.5,
+      "imageUrl": "/static/fits/fit_123/frames/frame_001.jpg"
+    }
+  ]
 }
 ```
+
+Once candidate frames have been extracted, this response also includes a `frames`
+array (each with `id`, `timestampSeconds`, and `imageUrl`). The frame-selection
+screen uses it to render the thumbnails. The field is omitted when no frames exist yet.
 
 ## 7. Get Report
 
@@ -387,6 +398,14 @@ GET /fits/compare?beforeFitId={beforeFitId}&afterFitId={afterFitId}
   "summary": "The second recording moved the knee angle closer to the starter target range."
 }
 ```
+
+Notes on the current implementation:
+
+- `differences` contains every measurement present in both reports. Because a report
+  always carries all five measurements, all five appear here (the example above is
+  abbreviated).
+- `summary` is a generic count of how many shared measurements changed, for example
+  `"The second recording changed 2 shared measurements."`, rather than per-measurement prose.
 
 ## Common Error Codes
 

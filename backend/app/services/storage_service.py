@@ -181,16 +181,25 @@ class StorageService:
 
         return FitReport.model_validate(payload)
 
+    def _write_json_atomic(self, path: Path, payload: object) -> None:
+        # A unique temp name per write keeps concurrent writers to the same
+        # fit_id from interleaving into one file, and the tmp+replace keeps the
+        # final file all-or-nothing. Clean up the temp file if the write fails.
+        tmp_path = path.with_suffix(f".{uuid4().hex}.tmp")
+        try:
+            with tmp_path.open("w", encoding="utf-8") as file:
+                json.dump(payload, file, indent=2)
+                file.write("\n")
+            tmp_path.replace(path)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
+
     def _write_fit_session(self, fit_session: FitSession) -> None:
-        path = self._fit_session_path(fit_session.id)
-        tmp_path = path.with_suffix(".tmp")
-        payload = fit_session.model_dump(mode="json", exclude_none=True)
-
-        with tmp_path.open("w", encoding="utf-8") as file:
-            json.dump(payload, file, indent=2)
-            file.write("\n")
-
-        tmp_path.replace(path)
+        self._write_json_atomic(
+            self._fit_session_path(fit_session.id),
+            fit_session.model_dump(mode="json", exclude_none=True),
+        )
 
     def _fit_session_path(self, fit_id: str) -> Path:
         return self.fit_sessions_dir / f"{fit_id}.json"
@@ -205,49 +214,27 @@ class StorageService:
         return self.reports_dir / f"{fit_id}.json"
 
     def _write_extracted_frames(self, fit_id: str, frames: list[ExtractedFrame]) -> None:
-        path = self._extracted_frames_path(fit_id)
-        tmp_path = path.with_suffix(".tmp")
-        payload = [frame.model_dump(mode="json", exclude_none=True) for frame in frames]
-
-        with tmp_path.open("w", encoding="utf-8") as file:
-            json.dump(payload, file, indent=2)
-            file.write("\n")
-
-        tmp_path.replace(path)
+        self._write_json_atomic(
+            self._extracted_frames_path(fit_id),
+            [frame.model_dump(mode="json", exclude_none=True) for frame in frames],
+        )
 
     def _write_selected_frames(self, fit_id: str, selected_frames: SelectedFrames) -> None:
         path = self.data_dir / "selected_frames" / f"{fit_id}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = path.with_suffix(".tmp")
-        payload = selected_frames.model_dump(mode="json", exclude_none=True)
-
-        with tmp_path.open("w", encoding="utf-8") as file:
-            json.dump(payload, file, indent=2)
-            file.write("\n")
-
-        tmp_path.replace(path)
+        self._write_json_atomic(path, selected_frames.model_dump(mode="json", exclude_none=True))
 
     def _write_pose_results(self, fit_id: str, pose_results: list[PoseResult]) -> None:
-        path = self._pose_results_path(fit_id)
-        tmp_path = path.with_suffix(".tmp")
-        payload = [result.model_dump(mode="json", exclude_none=True) for result in pose_results]
-
-        with tmp_path.open("w", encoding="utf-8") as file:
-            json.dump(payload, file, indent=2)
-            file.write("\n")
-
-        tmp_path.replace(path)
+        self._write_json_atomic(
+            self._pose_results_path(fit_id),
+            [result.model_dump(mode="json", exclude_none=True) for result in pose_results],
+        )
 
     def _write_report(self, fit_id: str, report: FitReport) -> None:
-        path = self._report_path(fit_id)
-        tmp_path = path.with_suffix(".tmp")
-        payload = report.model_dump(mode="json", exclude_none=True)
-
-        with tmp_path.open("w", encoding="utf-8") as file:
-            json.dump(payload, file, indent=2)
-            file.write("\n")
-
-        tmp_path.replace(path)
+        self._write_json_atomic(
+            self._report_path(fit_id),
+            report.model_dump(mode="json", exclude_none=True),
+        )
 
     def _is_safe_fit_id(self, fit_id: str) -> bool:
         return bool(fit_id) and all(character.isalnum() or character in {"_", "-"} for character in fit_id)

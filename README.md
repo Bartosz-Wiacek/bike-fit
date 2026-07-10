@@ -17,24 +17,50 @@ This project does not aim to replace a professional bike fit. It should not prov
 ## Repository Structure
 
 ```txt
-frontend/  Next.js app, not scaffolded yet
-backend/   FastAPI app, not scaffolded yet
+frontend/  Next.js (App Router) + React + TypeScript + Tailwind app
+backend/   FastAPI app (OpenCV + MediaPipe), file-based JSON storage under backend/data
 docs/      Product, architecture, API, data model, and testing rules
 ```
 
 ## Local Development
 
-The app is not scaffolded yet. The current repository state is a documentation-first skeleton.
-
-Expected tools for later implementation:
+Required tools:
 
 - Node.js 20+
 - pnpm
 - Python 3.11+
-- ffmpeg
 - Git
+- ffmpeg (optional — enables video metadata such as duration/fps/dimensions; frame extraction works without it via OpenCV)
 
-Do not install dependencies or scaffold the frontend/backend until that work is explicitly started.
+### Backend
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+The MediaPipe Pose Landmarker model is expected at `backend/models/pose_landmarker_lite.task`
+(see `backend/models/README.md`). Override the location with `MEDIAPIPE_POSE_MODEL_PATH`.
+
+### Frontend
+
+```bash
+cd frontend
+cp .env.example .env   # sets NEXT_PUBLIC_API_URL (defaults to http://localhost:8000)
+pnpm install
+pnpm dev
+```
+
+### Checks
+
+```bash
+cd backend && .venv/bin/python -m pytest    # backend tests
+cd frontend && pnpm typecheck               # frontend type check
+cd frontend && pnpm build                   # frontend production build
+```
 
 ## Documentation
 

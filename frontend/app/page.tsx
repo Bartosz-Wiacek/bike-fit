@@ -13,14 +13,14 @@ export default function HomePage() {
     <section className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
       <div className="rounded-3xl border border-ink/10 bg-paper/80 p-8 shadow-sm">
         <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-clay">
-          MVP skeleton
+          Bike fit MVP
         </p>
         <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">
           Check a side-view cycling position from a trainer video.
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-ink/75">
-          Upload a side-view cycling video from an indoor trainer and receive basic bike fit
-          measurements and cautious suggestions. Real upload and analysis are not implemented yet.
+          Upload a side-view cycling video from an indoor trainer, select the key frames, and
+          receive basic bike fit measurements and cautious rule-based suggestions.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
@@ -33,7 +33,7 @@ export default function HomePage() {
             href="/compare"
             className="rounded-full border border-ink/20 px-5 py-3 text-sm font-semibold transition hover:border-ink/50"
           >
-            Compare placeholders
+            Compare fits
           </Link>
         </div>
       </div>

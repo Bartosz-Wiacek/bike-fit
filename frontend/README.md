@@ -30,10 +30,12 @@ pnpm typecheck
 
 ## Environment
 
-Copy `.env.example` to `.env.local` when local backend integration starts.
+Copy `.env.example` to `.env` (or `.env.local`) and point it at the running backend.
 
 ```txt
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
-Real upload and backend API integration are intentionally not implemented in this scaffold.
+The full flow — create session, upload video, extract and select frames, run analysis,
+view the report, and compare two sessions — is implemented in `app/` and `lib/api.ts`
+against the FastAPI backend documented in `docs/05-api-contract.md`.

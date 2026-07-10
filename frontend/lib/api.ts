@@ -155,6 +155,12 @@ type ApiErrorResponse = {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+// Generous ceilings so normal operations never trip; they only turn an
+// otherwise-indefinite hang (dead/unreachable server) into a clear error.
+const DEFAULT_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 30 * 60_000;
+const ANALYZE_TIMEOUT_MS = 5 * 60_000;
+
 export function assetUrl(path: string): string {
   if (path.startsWith("http://") || path.startsWith("https://")) {
     return path;
@@ -163,8 +169,29 @@ export function assetUrl(path: string): string {
   return `${API_URL}${path}`;
 }
 
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs: number = DEFAULT_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("The request timed out. Check your connection and try again.");
+    }
+
+    throw error instanceof Error ? error : new Error("Network request failed.");
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function createFitSession(request: CreateFitSessionRequest): Promise<FitSession> {
-  const response = await fetch(`${API_URL}/fits`, {
+  const response = await fetchWithTimeout(`${API_URL}/fits`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -179,16 +206,20 @@ export async function uploadVideo(fitId: string, file: File): Promise<UploadVide
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(`${API_URL}/fits/${fitId}/video`, {
-    method: "POST",
-    body: formData
-  });
+  const response = await fetchWithTimeout(
+    `${API_URL}/fits/${fitId}/video`,
+    {
+      method: "POST",
+      body: formData
+    },
+    UPLOAD_TIMEOUT_MS
+  );
 
   return parseResponse<UploadVideoResponse>(response);
 }
 
 export async function extractFrames(fitId: string, frameCount = 24): Promise<ExtractFramesResponse> {
-  const response = await fetch(`${API_URL}/fits/${fitId}/extract-frames`, {
+  const response = await fetchWithTimeout(`${API_URL}/fits/${fitId}/extract-frames`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -200,7 +231,7 @@ export async function extractFrames(fitId: string, frameCount = 24): Promise<Ext
 }
 
 export async function getFitSession(fitId: string): Promise<FitSession> {
-  const response = await fetch(`${API_URL}/fits/${fitId}`, {
+  const response = await fetchWithTimeout(`${API_URL}/fits/${fitId}`, {
     method: "GET",
     cache: "no-store"
   });
@@ -212,7 +243,7 @@ export async function saveSelectedFrames(
   fitId: string,
   request: SaveSelectedFramesRequest
 ): Promise<SaveSelectedFramesResponse> {
-  const response = await fetch(`${API_URL}/fits/${fitId}/selected-frames`, {
+  const response = await fetchWithTimeout(`${API_URL}/fits/${fitId}/selected-frames`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -224,19 +255,23 @@ export async function saveSelectedFrames(
 }
 
 export async function analyzeFitSession(fitId: string): Promise<AnalyzeFitResponse> {
-  const response = await fetch(`${API_URL}/fits/${fitId}/analyze`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
+  const response = await fetchWithTimeout(
+    `${API_URL}/fits/${fitId}/analyze`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({})
     },
-    body: JSON.stringify({})
-  });
+    ANALYZE_TIMEOUT_MS
+  );
 
   return parseResponse<AnalyzeFitResponse>(response);
 }
 
 export async function getFitReport(fitId: string): Promise<FitReport> {
-  const response = await fetch(`${API_URL}/fits/${fitId}/report`, {
+  const response = await fetchWithTimeout(`${API_URL}/fits/${fitId}/report`, {
     method: "GET",
     cache: "no-store"
   });
@@ -252,7 +287,7 @@ export async function compareFitSessions(
     beforeFitId,
     afterFitId
   });
-  const response = await fetch(`${API_URL}/fits/compare?${params.toString()}`, {
+  const response = await fetchWithTimeout(`${API_URL}/fits/compare?${params.toString()}`, {
     method: "GET",
     cache: "no-store"
   });

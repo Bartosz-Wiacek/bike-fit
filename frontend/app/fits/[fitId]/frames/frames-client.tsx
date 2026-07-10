@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   ExtractedFrame,
@@ -54,6 +54,7 @@ export function FramesClient({ fitId }: FramesClientProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, startSaveTransition] = useTransition();
   const [isAnalyzing, startAnalyzeTransition] = useTransition();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -92,6 +93,28 @@ export function FramesClient({ fitId }: FramesClientProps) {
       active = false;
     };
   }, [fitId]);
+
+  useEffect(() => {
+    if (!previewFrame) {
+      return;
+    }
+
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setPreviewFrame(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [previewFrame]);
 
   const canSave = Boolean(
     selectedFrames.bottomFrameId && selectedFrames.topFrameId && selectedFrames.stableFrameId
@@ -281,10 +304,12 @@ export function FramesClient({ fitId }: FramesClientProps) {
 
       {previewFrame ? (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={`Preview ${previewFrame.id}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4"
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 outline-none"
           onClick={() => setPreviewFrame(null)}
         >
           <div
@@ -363,7 +388,7 @@ export function FramesClient({ fitId }: FramesClientProps) {
         <button
           type="button"
           onClick={handleSaveSelection}
-          disabled={!canSave || isSaving}
+          disabled={!canSave || isSaving || isAnalyzing}
           className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSaving ? "Saving..." : "Save selected frames"}

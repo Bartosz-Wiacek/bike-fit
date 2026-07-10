@@ -17,6 +17,18 @@ DEFAULT_MAX_VIDEO_SIZE_MB = 200
 DEFAULT_ALLOWED_EXTENSIONS = {"mp4", "mov", "webm"}
 
 
+def max_video_size_mb() -> int:
+    raw_value = os.getenv("MAX_VIDEO_SIZE_MB", str(DEFAULT_MAX_VIDEO_SIZE_MB))
+    try:
+        return int(raw_value)
+    except ValueError:
+        return DEFAULT_MAX_VIDEO_SIZE_MB
+
+
+def max_video_size_bytes() -> int:
+    return max_video_size_mb() * 1024 * 1024
+
+
 class VideoService:
     def __init__(self, upload_dir: Path | None = None):
         self.backend_dir = Path(__file__).resolve().parents[2]
@@ -88,10 +100,8 @@ class VideoService:
                     output.write(chunk)
 
             tmp_path.replace(destination)
-        except Exception as exc:
+        except Exception:
             tmp_path.unlink(missing_ok=True)
-            if isinstance(exc, APIErrorException):
-                raise
             raise
 
         return size_bytes
@@ -150,14 +160,10 @@ class VideoService:
         return {extension.strip().lower().lstrip(".") for extension in configured.split(",") if extension.strip()}
 
     def _max_video_size_mb(self) -> int:
-        raw_value = os.getenv("MAX_VIDEO_SIZE_MB", str(DEFAULT_MAX_VIDEO_SIZE_MB))
-        try:
-            return int(raw_value)
-        except ValueError:
-            return DEFAULT_MAX_VIDEO_SIZE_MB
+        return max_video_size_mb()
 
     def _max_video_size_bytes(self) -> int:
-        return self._max_video_size_mb() * 1024 * 1024
+        return max_video_size_bytes()
 
     def _safe_display_filename(self, filename: str | None, extension: str) -> str:
         stem = Path(filename or "video").stem

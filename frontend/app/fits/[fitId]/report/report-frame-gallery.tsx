@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { FitReportFrame, FrameType, assetUrl } from "@/lib/api";
 
@@ -23,7 +23,37 @@ type PreviewFrame = {
 
 export function ReportFrameGallery({ frames }: ReportFrameGalleryProps) {
   const [previewFrame, setPreviewFrame] = useState<PreviewFrame | null>(null);
-  const cacheKey = Date.now();
+  // Set after mount so the server and client render the same initial markup
+  // (Date.now() during render would differ and break hydration). The value
+  // still busts any stale cached overlay from a previous analysis of this fit.
+  const [cacheKey, setCacheKey] = useState<number | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setCacheKey(Date.now());
+  }, []);
+
+  useEffect(() => {
+    if (!previewFrame) {
+      return;
+    }
+
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setPreviewFrame(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [previewFrame]);
 
   return (
     <>
@@ -72,10 +102,12 @@ export function ReportFrameGallery({ frames }: ReportFrameGalleryProps) {
 
       {previewFrame ? (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={`${previewFrame.label} preview`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/75 p-4"
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/75 p-4 outline-none"
           onClick={() => setPreviewFrame(null)}
         >
           <div
@@ -112,7 +144,11 @@ export function ReportFrameGallery({ frames }: ReportFrameGalleryProps) {
   );
 }
 
-function cacheBust(url: string, cacheKey: number): string {
+function cacheBust(url: string, cacheKey: number | null): string {
+  if (cacheKey === null) {
+    return url;
+  }
+
   const separator = url.includes("?") ? "&" : "?";
   return `${url}${separator}v=${cacheKey}`;
 }

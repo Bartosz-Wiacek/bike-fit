@@ -671,7 +671,13 @@ class ReportService:
             return
 
         if start_name == "horizontal":
-            start = (vertex[0] + 80, vertex[1])
+            # Point the horizontal reference toward the shoulder's side so the
+            # drawn arc matches the reported acute torso angle for riders facing
+            # either direction (torsoAngle folds to the smaller angle), and scale
+            # its length with the frame like every other drawn dimension.
+            horizontal_length = self._scaled(80, self._overlay_scale(image))
+            horizontal_offset = horizontal_length if end[0] >= vertex[0] else -horizontal_length
+            start = (vertex[0] + horizontal_offset, vertex[1])
         else:
             start = points.get(start_name)
         if start is None:
