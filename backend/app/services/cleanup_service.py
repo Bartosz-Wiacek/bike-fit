@@ -7,6 +7,7 @@ from app.core.config import (
     derived_data_retention_days,
     raw_video_retention_hours,
 )
+from app.services.object_storage_service import ObjectStorageService, StoredObject
 
 
 @dataclass(frozen=True)
@@ -23,7 +24,9 @@ class CleanupService:
         self,
         upload_dir: Path | None = None,
         data_dir: Path | None = None,
+        object_storage: ObjectStorageService | None = None,
     ):
+        self.object_storage = object_storage
         backend_dir = Path(__file__).resolve().parents[2]
         configured_upload_dir = upload_dir or Path(os.getenv("UPLOAD_DIR", "./uploads"))
         self.upload_dir = (
@@ -47,6 +50,13 @@ class CleanupService:
             days=derived_data_retention_days()
         )
 
+        if self.object_storage is not None:
+            return self._cleanup_object_storage(
+                raw_video_cutoff=raw_video_cutoff,
+                derived_data_cutoff=derived_data_cutoff,
+                dry_run=dry_run,
+            )
+
         raw_video_files = self._cleanup_raw_videos(raw_video_cutoff, dry_run)
         derived_media_files = self._cleanup_derived_media(
             derived_data_cutoff,
@@ -62,6 +72,66 @@ class CleanupService:
             empty_directories=empty_directories,
             dry_run=dry_run,
         )
+
+    def _cleanup_object_storage(
+        self,
+        *,
+        raw_video_cutoff: datetime,
+        derived_data_cutoff: datetime,
+        dry_run: bool,
+    ) -> CleanupResult:
+        objects = self.object_storage.list_objects("fits/")
+        raw_videos = self._expired_objects(
+            objects,
+            path_marker="/source/",
+            cutoff=raw_video_cutoff,
+        )
+        derived_media = [
+            *self._expired_objects(
+                objects,
+                path_marker="/frames/",
+                cutoff=derived_data_cutoff,
+            ),
+            *self._expired_objects(
+                objects,
+                path_marker="/overlays/",
+                cutoff=derived_data_cutoff,
+            ),
+        ]
+        metadata = self._expired_objects(
+            objects,
+            path_marker="/metadata/",
+            cutoff=derived_data_cutoff,
+        )
+
+        if not dry_run:
+            self.object_storage.delete_objects(
+                [
+                    item.key
+                    for item in [*raw_videos, *derived_media, *metadata]
+                ]
+            )
+
+        return CleanupResult(
+            raw_video_files=len(raw_videos),
+            derived_media_files=len(derived_media),
+            metadata_files=len(metadata),
+            empty_directories=0,
+            dry_run=dry_run,
+        )
+
+    def _expired_objects(
+        self,
+        objects: list[StoredObject],
+        *,
+        path_marker: str,
+        cutoff: datetime,
+    ) -> list[StoredObject]:
+        return [
+            item
+            for item in objects
+            if path_marker in item.key and item.last_modified <= cutoff
+        ]
 
     def _cleanup_raw_videos(self, cutoff: datetime, dry_run: bool) -> int:
         if not self.upload_dir.exists():

@@ -1,3 +1,4 @@
+import tempfile
 from datetime import UTC, datetime
 from math import atan2, isfinite
 from pathlib import Path
@@ -24,6 +25,7 @@ from app.schemas import (
 from app.services import angle_service
 from app.services.angle_service import InvalidAngleError
 from app.services.image_file_service import write_image_atomic
+from app.services.object_storage_service import ObjectStorageService
 from app.services.side_selection import BOTH_SIDES_LOW_CONFIDENCE
 
 
@@ -90,8 +92,13 @@ def bucket_confidence(min_visibility: float) -> MeasurementConfidence:
 
 
 class ReportService:
-    def __init__(self, backend_dir: Path | None = None):
+    def __init__(
+        self,
+        backend_dir: Path | None = None,
+        object_storage: ObjectStorageService | None = None,
+    ):
         self.backend_dir = backend_dir or Path(__file__).resolve().parents[2]
+        self.object_storage = object_storage
 
     def build_report(
         self,
@@ -615,10 +622,50 @@ class ReportService:
         if frame is None or frame.imagePath is None:
             return
 
+        if self.object_storage is not None:
+            self._write_object_storage_overlay(
+                pose_result,
+                frame,
+                annotations,
+            )
+            return
+
         image = cv2.imread(str(self.backend_dir / frame.imagePath))
         if image is None:
             return
 
+        self._annotate_overlay(image, pose_result, annotations)
+        output_path = self.backend_dir / pose_result.overlayImagePath
+        write_image_atomic(output_path, image)
+
+    def _write_object_storage_overlay(
+        self,
+        pose_result: PoseResult,
+        frame: ExtractedFrame,
+        annotations: list[tuple[str, MeasurementValue, tuple[str, str, str]]],
+    ) -> None:
+        with tempfile.TemporaryDirectory(prefix="bike-fit-overlay-") as temp_dir:
+            input_path = Path(temp_dir) / "frame.jpg"
+            output_path = Path(temp_dir) / "overlay.jpg"
+            self.object_storage.download_file(frame.imagePath or "", input_path)
+            image = cv2.imread(str(input_path))
+            if image is None:
+                return
+
+            self._annotate_overlay(image, pose_result, annotations)
+            if write_image_atomic(output_path, image):
+                self.object_storage.upload_file(
+                    output_path,
+                    pose_result.overlayImagePath or "",
+                    content_type="image/jpeg",
+                )
+
+    def _annotate_overlay(
+        self,
+        image,
+        pose_result: PoseResult,
+        annotations: list[tuple[str, MeasurementValue, tuple[str, str, str]]],
+    ) -> None:
         landmarks = {landmark.name: landmark for landmark in pose_result.landmarks}
         height, width = image.shape[:2]
         points = {
@@ -632,9 +679,6 @@ class ReportService:
                 continue
 
             self._draw_angle_annotation(image, name, measurement, point_names, points)
-
-        output_path = self.backend_dir / pose_result.overlayImagePath
-        write_image_atomic(output_path, image)
 
     def _draw_skeleton(self, image, points: dict[str, tuple[int, int]]) -> None:
         scale = self._overlay_scale(image)

@@ -51,10 +51,34 @@ cd backend
 .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 ```
 
+When `backend/.env` contains the R2 production-like configuration, load it
+explicitly:
+
+```bash
+cd backend
+.venv/bin/python -m uvicorn app.main:app --env-file .env --reload --port 8000
+```
+
 Using `.venv/bin/python` explicitly means the commands do not depend on activating the
 virtual environment or having `uvicorn` installed globally. Once the server starts,
 verify it at `http://localhost:8000/health`; interactive API docs are available at
 `http://localhost:8000/docs`.
+
+Verify the configured private R2 bucket without exposing credentials:
+
+```bash
+cd backend
+.venv/bin/python -m scripts.check_r2_connection
+```
+
+Expected output:
+
+```txt
+R2 connection ok: write, read, and delete succeeded.
+```
+
+The check creates one uniquely named JSON object, reads it back, and deletes it
+immediately.
 
 For production hosting, set the service root directory to `backend` and use:
 

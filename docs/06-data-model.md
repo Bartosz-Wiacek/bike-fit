@@ -366,6 +366,23 @@ Use object storage:
 
 Store only paths or public signed URLs in the database.
 
+The deployed MVP uses private Cloudflare R2. Persistent object keys follow:
+
+```txt
+fits/{fitId}/source/video.{ext}
+fits/{fitId}/frames/frame_001.jpg
+fits/{fitId}/overlays/bottom.jpg
+fits/{fitId}/metadata/session.json
+fits/{fitId}/metadata/extracted_frames.json
+fits/{fitId}/metadata/selected_frames.json
+fits/{fitId}/metadata/pose_results.json
+fits/{fitId}/metadata/report.json
+```
+
+JSON metadata stores object keys and stable backend media paths. The backend
+creates short-lived signed download URLs only when media is requested; signed
+URLs are not persisted as durable storage identifiers.
+
 ## Database Strategy
 
 ### Prototype

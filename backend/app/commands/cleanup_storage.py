@@ -1,11 +1,19 @@
 import argparse
+from pathlib import Path
+
+from dotenv import load_dotenv
 
 from app.services.cleanup_service import CleanupService
+from app.services.object_storage_service import configured_object_storage
 
 
 def main() -> None:
+    load_dotenv(
+        Path(__file__).resolve().parents[2] / ".env",
+        override=False,
+    )
     parser = argparse.ArgumentParser(
-        description="Delete expired local bike-fit media and metadata.",
+        description="Delete expired bike-fit media and metadata.",
     )
     parser.add_argument(
         "--dry-run",
@@ -14,7 +22,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    result = CleanupService().cleanup(dry_run=args.dry_run)
+    result = CleanupService(
+        object_storage=configured_object_storage()
+    ).cleanup(dry_run=args.dry_run)
     action = "matched" if result.dry_run else "deleted"
     print(
         "Storage cleanup "

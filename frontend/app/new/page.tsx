@@ -225,7 +225,7 @@ export default function NewAnalysisPage() {
                   >
                     Privacy Policy
                   </Link>{" "}
-                  before uploading. Minors must not use this MVP.
+                  before uploading. Minors must not use this software.
                 </p>
               </div>
             </div>

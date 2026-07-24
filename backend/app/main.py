@@ -1,10 +1,11 @@
 import logging
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.errors import (
@@ -13,7 +14,7 @@ from app.api.errors import (
     error_payload,
     validation_exception_handler,
 )
-from app.api.fits import router as fits_router
+from app.api.fits import object_storage, router as fits_router
 from app.core.config import allowed_origins
 from app.services.video_service import max_video_size_bytes, max_video_size_mb
 
@@ -27,7 +28,8 @@ UPLOAD_SIZE_TOLERANCE_BYTES = 1024 * 1024
 app = FastAPI(title="Bike Fit Analyzer API")
 backend_dir = Path(__file__).resolve().parents[1]
 uploads_dir = backend_dir / "uploads"
-uploads_dir.mkdir(parents=True, exist_ok=True)
+if object_storage is None:
+    uploads_dir.mkdir(parents=True, exist_ok=True)
 
 app.add_middleware(
     CORSMiddleware,
@@ -72,10 +74,57 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 app.add_exception_handler(APIErrorException, api_error_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(Exception, unhandled_exception_handler)
-app.mount("/static/fits", StaticFiles(directory=uploads_dir), name="fit-static-files")
+
+if object_storage is None:
+    app.mount("/static/fits", StaticFiles(directory=uploads_dir), name="fit-static-files")
+else:
+    @app.get(
+        "/static/fits/{fit_id}/{media_kind}/{filename}",
+        include_in_schema=False,
+    )
+    def private_fit_media(
+        fit_id: str,
+        media_kind: str,
+        filename: str,
+    ) -> RedirectResponse:
+        if (
+            not _is_safe_fit_id(fit_id)
+            or media_kind not in {"frames", "overlays"}
+            or not _is_allowed_media_filename(media_kind, filename)
+        ):
+            raise APIErrorException(
+                code="MEDIA_NOT_FOUND",
+                message="Fit media was not found.",
+                status_code=404,
+                details={"fitId": fit_id},
+            )
+
+        object_key = f"fits/{fit_id}/{media_kind}/{filename}"
+        return RedirectResponse(
+            object_storage.signed_download_url(object_key),
+            status_code=307,
+        )
+
 app.include_router(fits_router)
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+def _is_safe_fit_id(value: str) -> bool:
+    return bool(value) and all(
+        character.isalnum() or character in {"_", "-"}
+        for character in value
+    )
+
+
+def _is_allowed_media_filename(media_kind: str, filename: str) -> bool:
+    if media_kind == "frames":
+        return re.fullmatch(r"frame_[0-9]{3}\.jpg", filename) is not None
+    if media_kind == "overlays":
+        return filename in {"bottom.jpg", "top.jpg", "stable.jpg"} or (
+            re.fullmatch(r"frame_[0-9]{3}\.jpg", filename) is not None
+        )
+    return False

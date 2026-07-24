@@ -149,7 +149,12 @@ STORAGE_ACCESS_KEY_ID=
 STORAGE_SECRET_ACCESS_KEY=
 STORAGE_REGION=
 STORAGE_ENDPOINT_URL=
+SIGNED_URL_TTL_SECONDS=900
 ```
+
+For Cloudflare R2, use `STORAGE_REGION=auto`. `STORAGE_ENDPOINT_URL` must be the
+account-level S3 endpoint without the bucket name suffix. Keep the bucket private
+and give the API token object read/write access only to the selected bucket.
 
 ## 6. Install ffmpeg
 

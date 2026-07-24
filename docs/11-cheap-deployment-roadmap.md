@@ -121,6 +121,23 @@ Done when:
 - Reports can be loaded using only `fitId` and R2-backed metadata.
 - Frame and overlay URLs work from the deployed frontend.
 
+Implementation validation:
+
+```bash
+cd backend
+.venv/bin/python -m scripts.check_r2_connection
+```
+
+Expected output:
+
+```txt
+R2 connection ok: write, read, and delete succeeded.
+```
+
+Start the local backend with the R2 variables from `backend/.env` using
+`--env-file .env`. In R2 mode, `/static/fits/...` remains compatible with the API
+contract and redirects to a short-lived signed URL; the bucket stays private.
+
 ## Phase 4: Deploy Backend
 
 | Task | Type | Notes |

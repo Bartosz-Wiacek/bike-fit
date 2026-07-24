@@ -24,17 +24,22 @@ from app.schemas import (
 )
 from app.services.analysis_service import ANALYSIS_VERSION, AnalysisService
 from app.services.frame_service import FrameService
+from app.services.object_storage_service import configured_object_storage
 from app.services.pose_service import PoseService
 from app.services.report_service import ReportService
 from app.services.storage_service import StorageService
 from app.services.video_service import VideoService
 
 router = APIRouter(prefix="/fits", tags=["fits"])
-storage_service = StorageService()
-video_service = VideoService()
-frame_service = FrameService()
-analysis_service = AnalysisService(pose_service=PoseService())
-report_service = ReportService()
+object_storage = configured_object_storage()
+storage_service = StorageService(object_storage=object_storage)
+video_service = VideoService(object_storage=object_storage)
+frame_service = FrameService(object_storage=object_storage)
+analysis_service = AnalysisService(
+    pose_service=PoseService(),
+    object_storage=object_storage,
+)
+report_service = ReportService(object_storage=object_storage)
 
 
 @router.post("", response_model=FitSessionResponse, response_model_exclude_none=True)

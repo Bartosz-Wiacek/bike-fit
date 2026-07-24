@@ -20,6 +20,11 @@ Frontend environment variable:
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
+Media fields remain relative URLs under `/static/fits/...`. With local storage,
+the backend serves those files directly. With private Cloudflare R2 storage, the
+same URLs return a temporary redirect to a short-lived signed R2 URL. Clients
+should follow normal HTTP redirects and must not persist the signed destination.
+
 ## Resource Overview
 
 Main resources:

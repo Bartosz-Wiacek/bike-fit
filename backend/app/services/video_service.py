@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from datetime import UTC, datetime
 from fractions import Fraction
 from pathlib import Path
@@ -17,33 +18,52 @@ from app.core.config import (
     max_video_size_mb,
 )
 from app.schemas import VideoAsset
+from app.services.object_storage_service import ObjectStorageService
+from app.services.storage_keys import source_video_key
 
 CHUNK_SIZE_BYTES = 1024 * 1024
 DEFAULT_ALLOWED_EXTENSIONS = {"mp4", "mov", "webm"}
 
 
 class VideoService:
-    def __init__(self, upload_dir: Path | None = None):
+    def __init__(
+        self,
+        upload_dir: Path | None = None,
+        object_storage: ObjectStorageService | None = None,
+    ):
         self.backend_dir = Path(__file__).resolve().parents[2]
+        self.object_storage = object_storage
         configured_upload_dir = upload_dir or Path(os.getenv("UPLOAD_DIR", "./uploads"))
         self.upload_dir = (
             configured_upload_dir
             if configured_upload_dir.is_absolute()
             else self.backend_dir / configured_upload_dir
         )
-        self.upload_dir.mkdir(parents=True, exist_ok=True)
+        if self.object_storage is None:
+            self.upload_dir.mkdir(parents=True, exist_ok=True)
 
     def save_upload(self, fit_id: str, file: UploadFile) -> VideoAsset:
         extension = self._validated_extension(file.filename)
-        max_size_bytes = self._max_video_size_bytes()
+        if self.object_storage is not None:
+            return self._save_upload_to_object_storage(fit_id, file, extension)
+
+        return self._save_upload_locally(fit_id, file, extension)
+
+    def _save_upload_locally(
+        self,
+        fit_id: str,
+        file: UploadFile,
+        extension: str,
+    ) -> VideoAsset:
         fit_upload_dir = self.upload_dir / fit_id
         fit_upload_dir.mkdir(parents=True, exist_ok=True)
-
-        video_id = f"video_{uuid4().hex[:12]}"
-        safe_display_filename = self._safe_display_filename(file.filename, extension)
         storage_path = fit_upload_dir / f"source.{extension}"
 
-        size_bytes = self._write_upload(file, storage_path, max_size_bytes)
+        size_bytes = self._write_upload(
+            file,
+            storage_path,
+            self._max_video_size_bytes(),
+        )
         try:
             metadata = self._extract_metadata(storage_path)
             self._validate_duration(metadata.get("durationSeconds"))
@@ -51,12 +71,64 @@ class VideoService:
             storage_path.unlink(missing_ok=True)
             raise
 
+        return self._video_asset(
+            fit_id=fit_id,
+            file=file,
+            extension=extension,
+            storage_path=str(storage_path.relative_to(self.backend_dir)),
+            size_bytes=size_bytes,
+            metadata=metadata,
+        )
+
+    def _save_upload_to_object_storage(
+        self,
+        fit_id: str,
+        file: UploadFile,
+        extension: str,
+    ) -> VideoAsset:
+        object_key = source_video_key(fit_id, extension)
+        with tempfile.TemporaryDirectory(prefix="bike-fit-video-") as temp_dir:
+            temporary_video_path = Path(temp_dir) / f"video.{extension}"
+            size_bytes = self._write_upload(
+                file,
+                temporary_video_path,
+                self._max_video_size_bytes(),
+            )
+            metadata = self._extract_metadata(temporary_video_path)
+            self._validate_duration(metadata.get("durationSeconds"))
+            self.object_storage.upload_file(
+                temporary_video_path,
+                object_key,
+                content_type=file.content_type,
+            )
+
+        return self._video_asset(
+            fit_id=fit_id,
+            file=file,
+            extension=extension,
+            storage_path=object_key,
+            size_bytes=size_bytes,
+            metadata=metadata,
+        )
+
+    def _video_asset(
+        self,
+        *,
+        fit_id: str,
+        file: UploadFile,
+        extension: str,
+        storage_path: str,
+        size_bytes: int,
+        metadata: dict[str, float | int | None],
+    ) -> VideoAsset:
+        video_id = f"video_{uuid4().hex[:12]}"
+        safe_display_filename = self._safe_display_filename(file.filename, extension)
         return VideoAsset(
             id=video_id,
             fitSessionId=fit_id,
             originalFilename=safe_display_filename,
             filename=safe_display_filename,
-            storagePath=str(storage_path.relative_to(self.backend_dir)),
+            storagePath=storage_path,
             mimeType=file.content_type or None,
             sizeBytes=size_bytes,
             durationSeconds=metadata.get("durationSeconds"),
