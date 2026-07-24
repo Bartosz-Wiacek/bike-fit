@@ -23,6 +23,7 @@ from app.schemas import (
 )
 from app.services import angle_service
 from app.services.angle_service import InvalidAngleError
+from app.services.image_file_service import write_image_atomic
 from app.services.side_selection import BOTH_SIDES_LOW_CONFIDENCE
 
 
@@ -633,8 +634,7 @@ class ReportService:
             self._draw_angle_annotation(image, name, measurement, point_names, points)
 
         output_path = self.backend_dir / pose_result.overlayImagePath
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(output_path), image)
+        write_image_atomic(output_path, image)
 
     def _draw_skeleton(self, image, points: dict[str, tuple[int, int]]) -> None:
         scale = self._overlay_scale(image)

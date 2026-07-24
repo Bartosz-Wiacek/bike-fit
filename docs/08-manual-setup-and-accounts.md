@@ -211,6 +211,16 @@ Keep model setup documented and deterministic.
 Avoid hidden downloads in production code.
 ```
 
+From the `backend` directory, download or verify the pinned Pose Landmarker Lite
+v1 model:
+
+```bash
+python scripts/download_mediapipe_model.py
+```
+
+The deployment build command must run this script after installing Python
+dependencies. The application runtime must not download the model.
+
 ## 9. Optional: Create Local Postgres
 
 Use Docker Compose if using Postgres locally.

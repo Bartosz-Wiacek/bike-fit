@@ -14,6 +14,7 @@ from app.api.errors import (
     validation_exception_handler,
 )
 from app.api.fits import router as fits_router
+from app.core.config import allowed_origins
 from app.services.video_service import max_video_size_bytes, max_video_size_mb
 
 logger = logging.getLogger("bike_fit")
@@ -30,7 +31,7 @@ uploads_dir.mkdir(parents=True, exist_ok=True)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=allowed_origins(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

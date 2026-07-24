@@ -34,16 +34,61 @@ Required tools:
 
 ### Backend
 
+From the repository root on macOS or Linux:
+
+First-time setup:
+
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Start the backend from the repository root:
+
+```bash
+cd backend
+.venv/bin/python -m uvicorn app.main:app --reload --port 8000
+```
+
+Using `.venv/bin/python` explicitly means the commands do not depend on activating the
+virtual environment or having `uvicorn` installed globally. Once the server starts,
+verify it at `http://localhost:8000/health`; interactive API docs are available at
+`http://localhost:8000/docs`.
+
+For production hosting, set the service root directory to `backend` and use:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port "$PORT"
+```
+
+Use this production build command so the pinned MediaPipe model is present before
+the backend starts:
+
+```bash
+python -m pip install -r requirements.txt && python scripts/download_mediapipe_model.py
 ```
 
 The MediaPipe Pose Landmarker model is expected at `backend/models/pose_landmarker_lite.task`
 (see `backend/models/README.md`). Override the location with `MEDIAPIPE_POSE_MODEL_PATH`.
+
+Preview the local retention cleanup without deleting files:
+
+```bash
+cd backend
+.venv/bin/python -m app.commands.cleanup_storage --dry-run
+```
+
+Run the cleanup manually or from a daily scheduler:
+
+```bash
+cd backend
+.venv/bin/python -m app.commands.cleanup_storage
+```
+
+By default, raw videos expire after 24 hours and derived media and JSON metadata expire
+after 7 days. Override these windows with `RAW_VIDEO_RETENTION_HOURS` and
+`DERIVED_DATA_RETENTION_DAYS`.
 
 ### Frontend
 

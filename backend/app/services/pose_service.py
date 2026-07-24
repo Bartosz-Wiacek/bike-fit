@@ -7,6 +7,7 @@ import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions
 from mediapipe.tasks.python.vision import PoseLandmarker, PoseLandmarkerOptions, RunningMode
 
+from app.services.image_file_service import write_image_atomic
 from app.services.side_selection import (
     LOW_CONFIDENCE_THRESHOLD,
     REQUIRED_SIDE_LANDMARKS,
@@ -266,7 +267,6 @@ class PoseService:
         if not selected_landmarks:
             return None
 
-        overlay_path.parent.mkdir(parents=True, exist_ok=True)
         height, width = image_bgr.shape[:2]
         output = image_bgr.copy()
 
@@ -300,7 +300,7 @@ class PoseService:
                 2,
             )
 
-        if not cv2.imwrite(str(overlay_path), output):
+        if not write_image_atomic(overlay_path, output):
             return None
 
         return str(overlay_path)

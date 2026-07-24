@@ -1,6 +1,7 @@
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 import cv2
 
@@ -37,47 +38,56 @@ class FrameService:
 
             frame_indices = self._candidate_frame_indices(total_frames, frame_count)
             frames_dir = self.upload_dir / fit_session.id / "frames"
-            if frames_dir.exists():
-                shutil.rmtree(frames_dir)
-            frames_dir.mkdir(parents=True, exist_ok=True)
+            temporary_frames_dir = frames_dir.with_name(
+                f".{frames_dir.name}.{uuid4().hex}.tmp"
+            )
+            temporary_frames_dir.mkdir(parents=True, exist_ok=True)
 
-            now = datetime.now(UTC)
-            extracted_frames: list[ExtractedFrame] = []
-            for position, frame_index in enumerate(frame_indices, start=1):
-                capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
-                success, frame = capture.read()
-                if not success:
-                    continue
+            try:
+                now = datetime.now(UTC)
+                extracted_frames: list[ExtractedFrame] = []
+                for position, frame_index in enumerate(frame_indices, start=1):
+                    capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+                    success, frame = capture.read()
+                    if not success:
+                        continue
 
-                filename = f"frame_{position:03d}.jpg"
-                image_path = frames_dir / filename
-                if not cv2.imwrite(str(image_path), frame):
-                    continue
+                    filename = f"frame_{position:03d}.jpg"
+                    temporary_image_path = temporary_frames_dir / filename
+                    if not cv2.imwrite(str(temporary_image_path), frame):
+                        continue
 
-                height, width = frame.shape[:2]
-                extracted_frames.append(
-                    ExtractedFrame(
-                        id=f"frame_{position:03d}",
-                        fitSessionId=fit_session.id,
-                        videoId=fit_session.video.id if fit_session.video else None,
-                        timestampSeconds=self._timestamp_seconds(frame_index, fps),
-                        imagePath=str(image_path.relative_to(self.backend_dir)),
-                        imageUrl=f"/static/fits/{fit_session.id}/frames/{filename}",
-                        width=width,
-                        height=height,
-                        createdAt=now,
+                    height, width = frame.shape[:2]
+                    final_image_path = frames_dir / filename
+                    extracted_frames.append(
+                        ExtractedFrame(
+                            id=f"frame_{position:03d}",
+                            fitSessionId=fit_session.id,
+                            videoId=fit_session.video.id if fit_session.video else None,
+                            timestampSeconds=self._timestamp_seconds(frame_index, fps),
+                            imagePath=str(final_image_path.relative_to(self.backend_dir)),
+                            imageUrl=f"/static/fits/{fit_session.id}/frames/{filename}",
+                            width=width,
+                            height=height,
+                            createdAt=now,
+                        )
                     )
-                )
 
-            if not extracted_frames:
-                raise APIErrorException(
-                    code="INVALID_VIDEO",
-                    message="No candidate frames could be extracted from the uploaded video.",
-                    status_code=400,
-                    details={"fitId": fit_session.id},
-                )
+                if not extracted_frames:
+                    raise APIErrorException(
+                        code="INVALID_VIDEO",
+                        message="No candidate frames could be extracted from the uploaded video.",
+                        status_code=400,
+                        details={"fitId": fit_session.id},
+                    )
 
-            return extracted_frames
+                if frames_dir.exists():
+                    shutil.rmtree(frames_dir)
+                temporary_frames_dir.replace(frames_dir)
+
+                return extracted_frames
+            finally:
+                shutil.rmtree(temporary_frames_dir, ignore_errors=True)
         finally:
             capture.release()
 

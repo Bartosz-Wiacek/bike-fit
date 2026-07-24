@@ -7,26 +7,19 @@ from fractions import Fraction
 from pathlib import Path
 from uuid import uuid4
 
+import cv2
 from fastapi import UploadFile
 
 from app.api.errors import APIErrorException
+from app.core.config import (
+    max_video_duration_seconds,
+    max_video_size_bytes,
+    max_video_size_mb,
+)
 from app.schemas import VideoAsset
 
 CHUNK_SIZE_BYTES = 1024 * 1024
-DEFAULT_MAX_VIDEO_SIZE_MB = 200
 DEFAULT_ALLOWED_EXTENSIONS = {"mp4", "mov", "webm"}
-
-
-def max_video_size_mb() -> int:
-    raw_value = os.getenv("MAX_VIDEO_SIZE_MB", str(DEFAULT_MAX_VIDEO_SIZE_MB))
-    try:
-        return int(raw_value)
-    except ValueError:
-        return DEFAULT_MAX_VIDEO_SIZE_MB
-
-
-def max_video_size_bytes() -> int:
-    return max_video_size_mb() * 1024 * 1024
 
 
 class VideoService:
@@ -51,7 +44,12 @@ class VideoService:
         storage_path = fit_upload_dir / f"source.{extension}"
 
         size_bytes = self._write_upload(file, storage_path, max_size_bytes)
-        metadata = self._extract_metadata(storage_path)
+        try:
+            metadata = self._extract_metadata(storage_path)
+            self._validate_duration(metadata.get("durationSeconds"))
+        except Exception:
+            storage_path.unlink(missing_ok=True)
+            raise
 
         return VideoAsset(
             id=video_id,
@@ -109,12 +107,7 @@ class VideoService:
     def _extract_metadata(self, video_path: Path) -> dict[str, float | int | None]:
         ffprobe_path = shutil.which("ffprobe")
         if ffprobe_path is None:
-            return {
-                "durationSeconds": None,
-                "fps": None,
-                "width": None,
-                "height": None,
-            }
+            return self._extract_metadata_with_opencv(video_path)
 
         command = [
             ffprobe_path,
@@ -133,23 +126,57 @@ class VideoService:
             result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=10)
             payload = json.loads(result.stdout)
         except (subprocess.SubprocessError, json.JSONDecodeError, TimeoutError):
-            return {
-                "durationSeconds": None,
-                "fps": None,
-                "width": None,
-                "height": None,
-            }
+            return self._extract_metadata_with_opencv(video_path)
 
         stream = (payload.get("streams") or [{}])[0]
         duration = self._parse_float(stream.get("duration")) or self._parse_float(
             (payload.get("format") or {}).get("duration")
         )
 
-        return {
+        metadata = {
             "durationSeconds": duration,
             "fps": self._parse_frame_rate(stream.get("avg_frame_rate")),
             "width": stream.get("width"),
             "height": stream.get("height"),
+        }
+        if metadata["durationSeconds"] is None:
+            fallback = self._extract_metadata_with_opencv(video_path)
+            return {
+                name: value if value is not None else fallback[name]
+                for name, value in metadata.items()
+            }
+
+        return metadata
+
+    def _extract_metadata_with_opencv(
+        self,
+        video_path: Path,
+    ) -> dict[str, float | int | None]:
+        capture = cv2.VideoCapture(str(video_path))
+        if not capture.isOpened():
+            return self._empty_metadata()
+
+        try:
+            fps = float(capture.get(cv2.CAP_PROP_FPS) or 0)
+            frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+            height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+            duration = frame_count / fps if frame_count > 0 and fps > 0 else None
+            return {
+                "durationSeconds": duration,
+                "fps": fps or None,
+                "width": width or None,
+                "height": height or None,
+            }
+        finally:
+            capture.release()
+
+    def _empty_metadata(self) -> dict[str, float | int | None]:
+        return {
+            "durationSeconds": None,
+            "fps": None,
+            "width": None,
+            "height": None,
         }
 
     def _allowed_extensions(self) -> set[str]:
@@ -164,6 +191,19 @@ class VideoService:
 
     def _max_video_size_bytes(self) -> int:
         return max_video_size_bytes()
+
+    def _validate_duration(self, duration_seconds: float | int | None) -> None:
+        if duration_seconds is None:
+            return
+
+        max_duration_seconds = max_video_duration_seconds()
+        if duration_seconds > max_duration_seconds:
+            raise APIErrorException(
+                code="VIDEO_TOO_LONG",
+                message="The uploaded video exceeds the maximum allowed duration.",
+                status_code=413,
+                details={"maxDurationSeconds": max_duration_seconds},
+            )
 
     def _safe_display_filename(self, filename: str | None, extension: str) -> str:
         stem = Path(filename or "video").stem
