@@ -1,7 +1,7 @@
 """Stage-02 checks. Synthetic points do NOT verify MediaPipe detection quality.
 
 Strict xfails execute full assertions; --runxfail exposes the unfixed failures.
-Existing backend tests are intentionally untouched.
+The D13 assertion is now a passing regression after the stage-03 repair.
 """
 import math
 
@@ -160,7 +160,6 @@ def test_replaced_video_invalidates_pose_cache(store):
     assert not fits._pose_results_match_selection(fit, store.get_pose_results(fit.id))
 
 
-@defect("D13", "an invalid sentinel is not a comparable angle")
 def test_invalid_measurement_excluded_from_degree_differences(store):
     invalid, _, _, before = seed(store, missing=True)
     valid, _, _, after = seed(store)

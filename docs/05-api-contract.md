@@ -406,9 +406,12 @@ GET /fits/compare?beforeFitId={beforeFitId}&afterFitId={afterFitId}
 
 Notes on the current implementation:
 
-- `differences` contains every measurement present in both reports. Because a report
-  always carries all five measurements, all five appear here (the example above is
-  abbreviated).
+- `differences` contains measurements present in both reports whose status is not
+  `invalid` on either side. Invalid values (including numeric failure sentinels)
+  are omitted before subtraction; valid zero-degree values remain comparable.
+  If all five measurements are valid in both reports, all five appear here (the
+  example above is abbreviated). If none are comparable, the existing structured
+  `REPORT_INCOMPLETE` error is returned with HTTP 400.
 - `summary` is a generic count of how many shared measurements changed, for example
   `"The second recording changed 2 shared measurements."`, rather than per-measurement prose.
 

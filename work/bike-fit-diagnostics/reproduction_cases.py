@@ -132,7 +132,8 @@ def synthetic_baseline():
             invalid, _, _, _ = seed(store, missing=True)
             valid_after, _, _, _ = seed(store)
             comparison = fits.compare_fit_sessions(invalid.id, valid_after.id)
-            output["D13"] = comparison.differences["kneeAngleBottom"].model_dump()
+            knee_difference = comparison.differences.get("kneeAngleBottom")
+            output["D13"] = knee_difference.model_dump() if knee_difference is not None else None
     finally:
         fits.storage_service = previous
     return output
@@ -204,7 +205,7 @@ def http_baseline():
                     "sessionBottom": storage.get_fit_session(valid.id).selectedFrames.bottom,
                     "reportBottom": current["frames"]["bottom"]["frameId"]},
             "D13": {"compareHTTP": compare_status,
-                    "knee": comparison["differences"]["kneeAngleBottom"]},
+                    "knee": comparison["differences"].get("kneeAngleBottom")},
         }
 
 
