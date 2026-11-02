@@ -83,7 +83,7 @@ def main():
             "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=HERE, text=True).strip(),
             "video": {"path": str(source), "sha256": digest(source), "bytes": source.stat().st_size,
                       "opencv": properties},
-            "model": {"name": "MediaPipe Pose Landmarker Lite", "path": str(detector.model_path),
+            "model": {"name": f"MediaPipe Pose Landmarker ({detector.model_path.stem})", "path": str(detector.model_path),
                       "sha256": digest(detector.model_path), "mode": "IMAGE", "delegate": "CPU",
                       "minDetectionConfidence": detector.min_detection_confidence,
                       "otherOptions": "PoseLandmarkerOptions defaults for the recorded mediapipe version"},

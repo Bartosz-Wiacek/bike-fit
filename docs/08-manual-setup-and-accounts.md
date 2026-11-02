@@ -216,7 +216,7 @@ Keep model setup documented and deterministic.
 Avoid hidden downloads in production code.
 ```
 
-From the `backend` directory, download or verify the pinned Pose Landmarker Lite
+From the `backend` directory, download or verify the pinned Pose Landmarker Full
 v1 model:
 
 ```bash

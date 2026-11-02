@@ -57,12 +57,20 @@ export default async function ReportPage({ params }: ReportPageProps) {
             measurements from the manually selected frames.
           </p>
         </div>
-        <Link
-          href="/new"
-          className="inline-flex w-fit rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:bg-ink/85"
-        >
-          Start another recording
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={`/fits/${fitId}/frames`}
+            className="inline-flex w-fit rounded-full border border-ink/20 px-5 py-3 text-sm font-semibold text-ink transition hover:bg-ink/5"
+          >
+            Review frames and reanalyze
+          </Link>
+          <Link
+            href="/new"
+            className="inline-flex w-fit rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:bg-ink/85"
+          >
+            Start another recording
+          </Link>
+        </div>
       </div>
 
       <Summary report={report} />

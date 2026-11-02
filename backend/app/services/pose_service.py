@@ -95,7 +95,7 @@ class PoseService:
         self.model_path = (
             Path(configured_model_path)
             if configured_model_path
-            else backend_dir / "models" / "pose_landmarker_lite.task"
+            else backend_dir / "models" / "pose_landmarker_full.task"
         )
 
     def detect_pose(

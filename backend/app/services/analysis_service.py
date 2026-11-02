@@ -9,9 +9,9 @@ from app.services.pose_service import PoseDetectionError, PoseService
 from app.services.side_selection import SideSelection, select_session_side
 from app.services.storage_keys import media_url, overlay_key
 
-# Bump whenever angle, side-selection, or confidence logic changes so cached
+# Bump whenever the default model, angle, side-selection, or confidence logic changes so cached
 # pose results from an older engine are re-analyzed instead of reused.
-ANALYSIS_VERSION = "0.2.0"
+ANALYSIS_VERSION = "0.3.0"
 
 
 class AnalysisService:

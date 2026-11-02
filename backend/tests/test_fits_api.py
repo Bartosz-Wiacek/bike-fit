@@ -79,6 +79,13 @@ def test_pose_results_do_not_match_different_frame_selection():
     assert not _pose_results_match_selection(fit_session, pose_results)
 
 
+def test_lite_engine_pose_cache_is_rejected_after_full_model_upgrade():
+    # A saved, otherwise matching Lite analysis must run inference again.
+    fit_session = _session_with_selected_frames()
+
+    assert not _pose_results_match_selection(fit_session, _pose_results("0.2.0"))
+
+
 def test_pose_results_empty_list_does_not_match():
     fit_session = _session_with_selected_frames()
 
