@@ -1,0 +1,621 @@
+{
+  "low_visibility_134_knee": {
+    "summary": {
+      "status": "low_confidence",
+      "message": "Analysis completed, but landmark confidence was low in one or more selected frames."
+    },
+    "knee": {
+      "value": 134.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "below_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "low"
+    },
+    "hip": {
+      "value": 60.0,
+      "unit": "degrees",
+      "frameId": "frame_002",
+      "status": "within_range",
+      "targetRange": {
+        "min": 50.0,
+        "max": 70.0
+      },
+      "targetMin": 50.0,
+      "targetMax": 70.0,
+      "confidence": "high"
+    },
+    "warnings": [
+      {
+        "code": "STARTER_RANGES",
+        "message": "Target ranges are starter MVP values and should be validated before relying on them."
+      }
+    ],
+    "recommendations": [
+      {
+        "area": "saddle_height",
+        "severity": "low",
+        "message": "Your knee angle is below the starter target range. Your saddle may be slightly too low. Landmark confidence was low for this measurement, so treat it as a tentative signal and consider recording again.",
+        "nextAction": "Try raising the saddle by 3 to 5 mm and record again.",
+        "relatedMeasurement": "kneeAngleBottom"
+      },
+      {
+        "area": "torso_position",
+        "severity": "info",
+        "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+        "nextAction": null,
+        "relatedMeasurement": "torsoAngle"
+      },
+      {
+        "area": "recording_quality",
+        "severity": "low",
+        "message": "Some landmark confidence was low, so measurements may be less reliable.",
+        "nextAction": "Record again with a clear side view, stable lighting, and the full rider visible.",
+        "relatedMeasurement": null
+      }
+    ]
+  },
+  "high_visibility_low_presence": {
+    "summary": {
+      "status": "good",
+      "message": "Key measurements are within the starter target ranges."
+    },
+    "knee": {
+      "value": 145.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "within_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    },
+    "hip": {
+      "value": 60.0,
+      "unit": "degrees",
+      "frameId": "frame_002",
+      "status": "within_range",
+      "targetRange": {
+        "min": 50.0,
+        "max": 70.0
+      },
+      "targetMin": 50.0,
+      "targetMax": 70.0,
+      "confidence": "high"
+    },
+    "warnings": [
+      {
+        "code": "STARTER_RANGES",
+        "message": "Target ranges are starter MVP values and should be validated before relying on them."
+      }
+    ],
+    "recommendations": [
+      {
+        "area": "torso_position",
+        "severity": "info",
+        "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+        "nextAction": null,
+        "relatedMeasurement": "torsoAngle"
+      }
+    ]
+  },
+  "missing_ankle": {
+    "summary": {
+      "status": "failed",
+      "message": "Analysis failed because one or more required landmarks could not be measured reliably."
+    },
+    "knee": {
+      "value": 0.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "invalid",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "low"
+    },
+    "hip": {
+      "value": 60.0,
+      "unit": "degrees",
+      "frameId": "frame_002",
+      "status": "within_range",
+      "targetRange": {
+        "min": 50.0,
+        "max": 70.0
+      },
+      "targetMin": 50.0,
+      "targetMax": 70.0,
+      "confidence": "high"
+    },
+    "warnings": [
+      {
+        "code": "STARTER_RANGES",
+        "message": "Target ranges are starter MVP values and should be validated before relying on them."
+      }
+    ],
+    "recommendations": [
+      {
+        "area": "torso_position",
+        "severity": "info",
+        "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+        "nextAction": null,
+        "relatedMeasurement": "torsoAngle"
+      },
+      {
+        "area": "recording_quality",
+        "severity": "low",
+        "message": "Some landmark confidence was low, so measurements may be less reliable.",
+        "nextAction": "Record again with a clear side view, stable lighting, and the full rider visible.",
+        "relatedMeasurement": null
+      }
+    ]
+  },
+  "high_visibility_45_knee": {
+    "summary": {
+      "status": "failed",
+      "message": "Analysis failed because one or more required landmarks could not be measured reliably."
+    },
+    "knee": {
+      "value": 45.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "invalid",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    },
+    "hip": {
+      "value": 60.0,
+      "unit": "degrees",
+      "frameId": "frame_002",
+      "status": "within_range",
+      "targetRange": {
+        "min": 50.0,
+        "max": 70.0
+      },
+      "targetMin": 50.0,
+      "targetMax": 70.0,
+      "confidence": "high"
+    },
+    "warnings": [
+      {
+        "code": "STARTER_RANGES",
+        "message": "Target ranges are starter MVP values and should be validated before relying on them."
+      }
+    ],
+    "recommendations": [
+      {
+        "area": "torso_position",
+        "severity": "info",
+        "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+        "nextAction": null,
+        "relatedMeasurement": "torsoAngle"
+      }
+    ]
+  },
+  "global_side": {
+    "selectedSide": "left",
+    "leftConfidence": 0.6666666666666666,
+    "rightConfidence": 0.5166666666666666,
+    "warnings": []
+  },
+  "goals": [
+    {
+      "goal": "comfort",
+      "measurementValues": {
+        "kneeAngleBottom": {
+          "value": 145.0,
+          "unit": "degrees",
+          "frameId": "frame_001",
+          "status": "within_range",
+          "targetRange": {
+            "min": 138.0,
+            "max": 150.0
+          },
+          "targetMin": 138.0,
+          "targetMax": 150.0,
+          "confidence": "high"
+        },
+        "hipAngleTop": {
+          "value": 60.0,
+          "unit": "degrees",
+          "frameId": "frame_002",
+          "status": "within_range",
+          "targetRange": {
+            "min": 50.0,
+            "max": 70.0
+          },
+          "targetMin": 50.0,
+          "targetMax": 70.0,
+          "confidence": "high"
+        },
+        "torsoAngle": {
+          "value": 30.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "informational",
+          "targetRange": null,
+          "targetMin": null,
+          "targetMax": null,
+          "confidence": "high"
+        },
+        "shoulderAngle": {
+          "value": 90.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "within_range",
+          "targetRange": {
+            "min": 75.0,
+            "max": 105.0
+          },
+          "targetMin": 75.0,
+          "targetMax": 105.0,
+          "confidence": "high"
+        },
+        "elbowAngle": {
+          "value": 90.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "within_range",
+          "targetRange": {
+            "min": 80.0,
+            "max": 110.0
+          },
+          "targetMin": 80.0,
+          "targetMax": 110.0,
+          "confidence": "high"
+        }
+      },
+      "recommendations": [
+        {
+          "area": "torso_position",
+          "severity": "info",
+          "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+          "nextAction": null,
+          "relatedMeasurement": "torsoAngle"
+        }
+      ]
+    },
+    {
+      "goal": "balanced",
+      "measurementValues": {
+        "kneeAngleBottom": {
+          "value": 145.0,
+          "unit": "degrees",
+          "frameId": "frame_001",
+          "status": "within_range",
+          "targetRange": {
+            "min": 138.0,
+            "max": 150.0
+          },
+          "targetMin": 138.0,
+          "targetMax": 150.0,
+          "confidence": "high"
+        },
+        "hipAngleTop": {
+          "value": 60.0,
+          "unit": "degrees",
+          "frameId": "frame_002",
+          "status": "within_range",
+          "targetRange": {
+            "min": 50.0,
+            "max": 70.0
+          },
+          "targetMin": 50.0,
+          "targetMax": 70.0,
+          "confidence": "high"
+        },
+        "torsoAngle": {
+          "value": 30.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "informational",
+          "targetRange": null,
+          "targetMin": null,
+          "targetMax": null,
+          "confidence": "high"
+        },
+        "shoulderAngle": {
+          "value": 90.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "within_range",
+          "targetRange": {
+            "min": 75.0,
+            "max": 105.0
+          },
+          "targetMin": 75.0,
+          "targetMax": 105.0,
+          "confidence": "high"
+        },
+        "elbowAngle": {
+          "value": 90.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "within_range",
+          "targetRange": {
+            "min": 80.0,
+            "max": 110.0
+          },
+          "targetMin": 80.0,
+          "targetMax": 110.0,
+          "confidence": "high"
+        }
+      },
+      "recommendations": [
+        {
+          "area": "torso_position",
+          "severity": "info",
+          "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+          "nextAction": null,
+          "relatedMeasurement": "torsoAngle"
+        }
+      ]
+    },
+    {
+      "goal": "performance",
+      "measurementValues": {
+        "kneeAngleBottom": {
+          "value": 145.0,
+          "unit": "degrees",
+          "frameId": "frame_001",
+          "status": "within_range",
+          "targetRange": {
+            "min": 138.0,
+            "max": 150.0
+          },
+          "targetMin": 138.0,
+          "targetMax": 150.0,
+          "confidence": "high"
+        },
+        "hipAngleTop": {
+          "value": 60.0,
+          "unit": "degrees",
+          "frameId": "frame_002",
+          "status": "within_range",
+          "targetRange": {
+            "min": 50.0,
+            "max": 70.0
+          },
+          "targetMin": 50.0,
+          "targetMax": 70.0,
+          "confidence": "high"
+        },
+        "torsoAngle": {
+          "value": 30.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "informational",
+          "targetRange": null,
+          "targetMin": null,
+          "targetMax": null,
+          "confidence": "high"
+        },
+        "shoulderAngle": {
+          "value": 90.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "within_range",
+          "targetRange": {
+            "min": 75.0,
+            "max": 105.0
+          },
+          "targetMin": 75.0,
+          "targetMax": 105.0,
+          "confidence": "high"
+        },
+        "elbowAngle": {
+          "value": 90.0,
+          "unit": "degrees",
+          "frameId": "frame_003",
+          "status": "within_range",
+          "targetRange": {
+            "min": 80.0,
+            "max": 110.0
+          },
+          "targetMin": 80.0,
+          "targetMax": 110.0,
+          "confidence": "high"
+        }
+      },
+      "recommendations": [
+        {
+          "area": "torso_position",
+          "severity": "info",
+          "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+          "nextAction": null,
+          "relatedMeasurement": "torsoAngle"
+        }
+      ]
+    }
+  ],
+  "hip_47_road": {
+    "summary": {
+      "status": "needs_adjustment",
+      "message": "One or more measurements are outside the starter target ranges."
+    },
+    "knee": {
+      "value": 145.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "within_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    },
+    "hip": {
+      "value": 47.0,
+      "unit": "degrees",
+      "frameId": "frame_002",
+      "status": "below_range",
+      "targetRange": {
+        "min": 50.0,
+        "max": 70.0
+      },
+      "targetMin": 50.0,
+      "targetMax": 70.0,
+      "confidence": "high"
+    },
+    "warnings": [
+      {
+        "code": "STARTER_RANGES",
+        "message": "Target ranges are starter MVP values and should be validated before relying on them."
+      }
+    ],
+    "recommendations": [
+      {
+        "area": "hip_closure",
+        "severity": "medium",
+        "message": "Your hip angle may be too closed for the starter target range.",
+        "nextAction": "Consider a less aggressive position or review saddle and cockpit setup.",
+        "relatedMeasurement": "hipAngleTop"
+      },
+      {
+        "area": "torso_position",
+        "severity": "info",
+        "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+        "nextAction": null,
+        "relatedMeasurement": "torsoAngle"
+      }
+    ]
+  },
+  "hip_47_triathlon_aero": {
+    "summary": {
+      "status": "good",
+      "message": "Key measurements are within the starter target ranges."
+    },
+    "knee": {
+      "value": 145.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "within_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    },
+    "hip": {
+      "value": 47.0,
+      "unit": "degrees",
+      "frameId": "frame_002",
+      "status": "within_range",
+      "targetRange": {
+        "min": 45.0,
+        "max": 65.0
+      },
+      "targetMin": 45.0,
+      "targetMax": 65.0,
+      "confidence": "high"
+    },
+    "warnings": [
+      {
+        "code": "STARTER_RANGES",
+        "message": "Target ranges are starter MVP values and should be validated before relying on them."
+      }
+    ],
+    "recommendations": [
+      {
+        "area": "torso_position",
+        "severity": "info",
+        "message": "Your torso angle of 30.0 degrees is in the upright for aero range of the starter interpretation for triathlon/aero riding.",
+        "nextAction": null,
+        "relatedMeasurement": "torsoAngle"
+      }
+    ]
+  },
+  "out_of_image_but_sane_angle": {
+    "summary": {
+      "status": "good",
+      "message": "Key measurements are within the starter target ranges."
+    },
+    "knee": {
+      "value": 145.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "within_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    },
+    "hip": {
+      "value": 60.0,
+      "unit": "degrees",
+      "frameId": "frame_002",
+      "status": "within_range",
+      "targetRange": {
+        "min": 50.0,
+        "max": 70.0
+      },
+      "targetMin": 50.0,
+      "targetMax": 70.0,
+      "confidence": "high"
+    },
+    "warnings": [
+      {
+        "code": "STARTER_RANGES",
+        "message": "Target ranges are starter MVP values and should be validated before relying on them."
+      }
+    ],
+    "recommendations": [
+      {
+        "area": "torso_position",
+        "severity": "info",
+        "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+        "nextAction": null,
+        "relatedMeasurement": "torsoAngle"
+      }
+    ],
+    "overlayPoints": {
+      "shoulder": [
+        1920,
+        1080
+      ],
+      "elbow": [
+        1920,
+        1080
+      ],
+      "wrist": [
+        1920,
+        1080
+      ],
+      "hip": [
+        1920,
+        1080
+      ],
+      "knee": [
+        1920,
+        1080
+      ],
+      "ankle": [
+        1920,
+        1080
+      ]
+    }
+  }
+}
