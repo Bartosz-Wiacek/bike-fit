@@ -1,0 +1,80 @@
+{
+  "reselectionStaleReport": {
+    "saveStatus": 200,
+    "reportStatus": 200,
+    "sessionBottom": "frame_002",
+    "reportBottom": "frame_001"
+  },
+  "sameIdNewContentCache": {
+    "newVideoId": "replacement",
+    "poseCacheStillMatches": true,
+    "oldReportStillAvailable": 200
+  },
+  "failedReportComparison": {
+    "httpStatus": 200,
+    "invalidBefore": "failed",
+    "knee": {
+      "before": 0.0,
+      "after": 145.0,
+      "change": 145.0,
+      "unit": "degrees"
+    }
+  },
+  "uniformSamplingAlias": {
+    "totalFrames": 751,
+    "fps": 30,
+    "cadenceRpm": 60,
+    "indices": [
+      30,
+      60,
+      90,
+      120,
+      150,
+      180,
+      210,
+      240,
+      270,
+      300,
+      330,
+      360,
+      390,
+      420,
+      450,
+      480,
+      510,
+      540,
+      570,
+      600,
+      630,
+      660,
+      690,
+      720
+    ],
+    "phasesDegrees": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+}
