@@ -1,0 +1,150 @@
+{
+  "evidenceType": "synthetic; no detector executed",
+  "D01": {
+    "pixelPoints": {
+      "hip": [
+        960,
+        0
+      ],
+      "knee": [
+        960,
+        540
+      ],
+      "ankle": [
+        1500,
+        1080
+      ]
+    },
+    "withDimensions": {
+      "value": 135.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "below_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    },
+    "withoutDimensions": {
+      "value": 150.6,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "above_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    },
+    "partialDimensions": {
+      "value": 150.6,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "above_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    }
+  },
+  "D08": {
+    "knee": {
+      "value": 134.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "below_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "low"
+    },
+    "summary": {
+      "status": "low_confidence",
+      "message": "Analysis completed, but landmark confidence was low in one or more selected frames."
+    },
+    "recommendations": [
+      {
+        "area": "saddle_height",
+        "severity": "low",
+        "message": "Your knee angle is below the starter target range. Your saddle may be slightly too low. Landmark confidence was low for this measurement, so treat it as a tentative signal and consider recording again.",
+        "nextAction": "Try raising the saddle by 3 to 5 mm and record again.",
+        "relatedMeasurement": "kneeAngleBottom"
+      },
+      {
+        "area": "torso_position",
+        "severity": "info",
+        "message": "Your torso angle of 30.0 degrees is in the moderate range of the starter interpretation for road riding.",
+        "nextAction": null,
+        "relatedMeasurement": "torsoAngle"
+      },
+      {
+        "area": "recording_quality",
+        "severity": "low",
+        "message": "Some landmark confidence was low, so measurements may be less reliable.",
+        "nextAction": "Record again with a clear side view, stable lighting, and the full rider visible.",
+        "relatedMeasurement": null
+      }
+    ]
+  },
+  "D14-B": {
+    "knee": {
+      "value": 145.0,
+      "unit": "degrees",
+      "frameId": "frame_001",
+      "status": "within_range",
+      "targetRange": {
+        "min": 138.0,
+        "max": 150.0
+      },
+      "targetMin": 138.0,
+      "targetMax": 150.0,
+      "confidence": "high"
+    },
+    "note": "Uniform translation by (2,2) is outside the normalized image; angle unchanged"
+  },
+  "D14-N": {
+    "nonfiniteInput": "A=(NaN,0), B=(0,0), C=(1,1)",
+    "calculatedAngle": 0.0
+  },
+  "D11": {
+    "sessionBottom": "frame_002",
+    "reportBottom": "frame_001"
+  },
+  "D12": {
+    "cacheMatchesAfterReplacement": true
+  },
+  "D13": {
+    "before": 0.0,
+    "after": 145.0,
+    "change": 145.0,
+    "unit": "degrees"
+  },
+  "http": {
+    "D11": {
+      "saveHTTP": 200,
+      "reportHTTP": 200,
+      "sessionBottom": "frame_002",
+      "reportBottom": "frame_001"
+    },
+    "D13": {
+      "compareHTTP": 200,
+      "knee": {
+        "before": 0.0,
+        "after": 145.0,
+        "change": 145.0,
+        "unit": "degrees"
+      }
+    }
+  }
+}

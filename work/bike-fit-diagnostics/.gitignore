@@ -3,7 +3,9 @@
 !.gitignore
 !README.md
 !01-diagnosis.md
+!02-reproduction.md
 !*.py
 !backend-probes.json
 !cache-comparison-probes.json
 !runtime-versions.json
+!baseline-synthetic.json

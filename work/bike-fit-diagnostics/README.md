@@ -1,5 +1,26 @@
 # Diagnostic artifacts
 
+Stage 02 is recorded in [02-reproduction.md](02-reproduction.md): independent
+geometry/rule regressions, strict expected failures, own-API reproductions, and a
+private real-MediaPipe baseline separating identical-frame repeats from adjacent
+source-frame selections. Production code and existing tests remain unchanged.
+
+From the repository root:
+
+```sh
+PYTHONPATH=backend backend/.venv/bin/python -m pytest -q -rx backend/tests work/bike-fit-diagnostics/test_reproduction.py
+backend/.venv/bin/python -m pytest -q --runxfail work/bike-fit-diagnostics/test_reproduction.py
+backend/.venv/bin/python work/bike-fit-diagnostics/reproduction_cases.py --http
+backend/.venv/bin/python work/bike-fit-diagnostics/recording_baseline.py /absolute/path/to/recording.mov
+```
+
+`--runxfail` is expected to exit 1 before repairs. `--http` needs permission to
+bind an ephemeral loopback port. Recording defaults are the documented manual
+012/002/014 selection for the diagnosed video; override `--bottom`, `--top`, and
+`--stable` for another manual triplet. It decodes only the selected candidates
+and immediate source-frame neighbors, and saves each run under ignored
+`baseline-private/`. No ground-truth annotations are supplied.
+
 Read [01-diagnosis.md](01-diagnosis.md) for findings, source identity, reproduction
 steps, test results, REA Evidence IDs and unresolved accuracy questions. This PR
 contains diagnosis only; it does not repair application behavior.
