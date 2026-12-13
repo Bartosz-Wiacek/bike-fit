@@ -31,9 +31,6 @@ Pinned SHA-256:
 5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1
 ```
 
-Full replaces the former Lite default after a same-image diagnostic exposed
-incorrect near-leg knee localization with Lite. Both are official pretrained
-MediaPipe models; no model is trained by this project. Full improves this retained
-case, but is not a guarantee of anatomical accuracy for other riders or recordings.
-IMAGE mode, three manually selected frames, angle definitions and starter ranges
-are unchanged. See `work/bike-fit-diagnostics/03-fixes.md` for evidence and limits.
+Full and Lite are pretrained models. The default changed after a same-frame
+check exposed a localization error with Lite. This observation does not
+establish accuracy across riders. See the [analysis specification](../../docs/07-pose-analysis-spec.md).

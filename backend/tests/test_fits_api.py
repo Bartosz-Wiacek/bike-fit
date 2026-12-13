@@ -2,22 +2,16 @@ import pytest
 
 from app.api import fits
 from app.api.errors import APIErrorException
-from app.api.fits import _measurement_response, _pose_results_match_selection
-from app.schemas import CreateFitSessionRequest, MeasurementValue, SelectedFrameIds, TargetRange
-from app.services.analysis_service import ANALYSIS_VERSION
+from app.api.fits import _measurement_response
+from app.schemas import CreateFitSessionRequest, MeasurementValue, TargetRange
 from app.services.report_service import ReportService
 from app.services.storage_service import StorageService
 from tests.factories import (
     BOTTOM_FRAME_ID,
     STABLE_FRAME_ID,
     TOP_FRAME_ID,
-    bottom_landmarks,
-    make_fit_session,
     make_frames,
-    make_pose_result,
     make_pose_results,
-    stable_landmarks,
-    top_landmarks,
 )
 
 
@@ -40,56 +34,6 @@ def test_measurement_response_keeps_confidence_and_strips_internal_fields():
     assert response.frameId is None
     assert response.targetMin is None
     assert response.targetMax is None
-
-
-def _session_with_selected_frames():
-    fit_session = make_fit_session()
-    return fit_session.model_copy(
-        update={
-            "selectedFrames": SelectedFrameIds(
-                bottom=BOTTOM_FRAME_ID,
-                top=TOP_FRAME_ID,
-                stable=STABLE_FRAME_ID,
-            )
-        }
-    )
-
-
-def _pose_results(analysis_version):
-    return [
-        make_pose_result("bottom", BOTTOM_FRAME_ID, bottom_landmarks(), analysis_version=analysis_version),
-        make_pose_result("top", TOP_FRAME_ID, top_landmarks(), analysis_version=analysis_version),
-        make_pose_result("stable", STABLE_FRAME_ID, stable_landmarks(), analysis_version=analysis_version),
-    ]
-
-
-def test_pose_results_reused_only_for_current_analysis_version():
-    fit_session = _session_with_selected_frames()
-
-    assert _pose_results_match_selection(fit_session, _pose_results(ANALYSIS_VERSION))
-    assert not _pose_results_match_selection(fit_session, _pose_results(None))
-    assert not _pose_results_match_selection(fit_session, _pose_results("0.0.1"))
-
-
-def test_pose_results_do_not_match_different_frame_selection():
-    fit_session = _session_with_selected_frames()
-    pose_results = _pose_results(ANALYSIS_VERSION)
-    pose_results[0] = pose_results[0].model_copy(update={"frameId": "frame_999"})
-
-    assert not _pose_results_match_selection(fit_session, pose_results)
-
-
-def test_lite_engine_pose_cache_is_rejected_after_full_model_upgrade():
-    # A saved, otherwise matching Lite analysis must run inference again.
-    fit_session = _session_with_selected_frames()
-
-    assert not _pose_results_match_selection(fit_session, _pose_results("0.2.0"))
-
-
-def test_pose_results_empty_list_does_not_match():
-    fit_session = _session_with_selected_frames()
-
-    assert not _pose_results_match_selection(fit_session, [])
 
 
 MEASUREMENT_NAMES = (
@@ -187,3 +131,56 @@ def test_compare_keeps_valid_zero_and_signed_rounded_changes(comparison_reports)
     }
     assert result.differences["kneeAngleBottom"].change == -4.9
     assert result.summary == "The second recording changed 2 shared measurements."
+
+
+def test_selection_and_failed_retry_invalidate_report(comparison_reports):
+    from app.schemas import SaveSelectedFramesRequest
+
+    store, reports = comparison_reports
+    session, report, *_ = reports[0]
+    assert fits.get_fit_report(session.id).fitId == session.id
+    store.attach_selected_frames(session, SaveSelectedFramesRequest(
+        bottomFrameId="frame_002", topFrameId="frame_001", stableFrameId="frame_003",
+    ))
+    with pytest.raises(APIErrorException) as error:
+        fits.get_fit_report(session.id)
+    assert error.value.code == "REPORT_NOT_FOUND"
+    with pytest.raises(APIErrorException):
+        fits.compare_fit_sessions(session.id, reports[1][0].id)
+    store.attach_report(session, report)
+    store.update_fit_session_status(session, "failed")
+    with pytest.raises(APIErrorException):
+        fits.get_fit_report(session.id)
+
+
+def test_compare_omits_low_confidence_angles(comparison_reports):
+    store, reports = comparison_reports
+    session, report, *_ = reports[0]
+    report.measurements.elbowAngle.confidence = "low"
+    store.attach_report(session, report)
+    assert "elbowAngle" not in fits.compare_fit_sessions(session.id, reports[1][0].id).differences
+
+
+def test_reanalysis_recomputes_even_with_identical_frame_ids(comparison_reports, monkeypatch):
+    from app.schemas import SaveSelectedFramesRequest, VideoAsset
+
+    store, reports = comparison_reports
+    session, _, frames, poses = reports[0]
+    session = store.attach_video(session, VideoAsset(id="video_test", storagePath="source.mp4"))
+    session = store.attach_extracted_frames(session, frames)
+    store.attach_selected_frames(session, SaveSelectedFramesRequest(
+        bottomFrameId=frames[0].id, topFrameId=frames[1].id, stableFrameId=frames[2].id,
+    ))
+    calls = []
+
+    def detect(*args):
+        calls.append(True)
+        return poses
+
+    monkeypatch.setattr(fits.analysis_service, "analyze_selected_frames", detect)
+    for _ in range(2):
+        fits.analyze_fit_session(session.id)
+    assert len(calls) == 2
+    monkeypatch.setattr(fits, "ANALYSIS_VERSION", "next")
+    with pytest.raises(APIErrorException):
+        fits.get_fit_report(session.id)

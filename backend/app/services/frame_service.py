@@ -185,7 +185,8 @@ class FrameService:
             )
 
         video_path = self.backend_dir / fit_session.video.storagePath
-        if not video_path.exists():
+        expected = self.upload_dir.resolve() / fit_session.id / video_path.name
+        if not video_path.is_file() or video_path.resolve() != expected or not video_path.name.startswith("source."):
             raise APIErrorException(
                 code="VIDEO_NOT_FOUND",
                 message="Uploaded video file was not found.",

@@ -143,7 +143,18 @@ Minimum required landmarks:
 
 If a required landmark is below threshold, the measurement related to it should be marked as low confidence or invalid.
 
+Use the lower of visibility and presence when both exist. Missing visibility
+scores zero. Choose one side across all three frames. Use the minimum score
+among points needed for each angle. If both sides score poorly, downgrade all
+measurements. Withhold adjustment advice for low-confidence or failed reports.
+Exclude invalid and low-confidence measurements from comparisons.
+
 ## Angle Calculation
+
+Scale normalized coordinates by the decoded frame width and height first.
+Missing dimensions, out-of-frame points or degenerate vectors invalidate the
+affected angle. Never interpret a numeric placeholder as a measurement.
+
 
 Calculate the angle at point B using three points:
 

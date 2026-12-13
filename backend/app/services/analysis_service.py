@@ -10,9 +10,8 @@ from app.services.pose_service import PoseDetectionError, PoseService
 from app.services.side_selection import SideSelection, select_session_side
 from app.services.storage_keys import media_url, overlay_key
 
-# Bump whenever the default model, angle, side-selection, or confidence logic changes so cached
-# pose results from an older engine are re-analyzed instead of reused.
-ANALYSIS_VERSION = "0.3.0"
+# Bump on model, geometry, confidence or rule changes to invalidate earlier reports.
+ANALYSIS_VERSION = "0.4.0"
 
 
 class AnalysisService:
@@ -116,7 +115,7 @@ class AnalysisService:
             )
 
         image_path = self.backend_dir / frame.imagePath
-        if not image_path.exists():
+        if not image_path.is_file() or image_path.is_symlink() or image_path.parent.is_symlink():
             raise APIErrorException(
                 code="ANALYSIS_FAILED",
                 message="Selected frame image file was not found.",

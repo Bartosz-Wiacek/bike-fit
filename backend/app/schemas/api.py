@@ -84,6 +84,7 @@ class SelectedFrameIds(APIModel):
 
 
 class FitSession(APIModel):
+    reportVersion: str | None = None
     id: str
     bikeType: BikeType
     goal: FitGoal

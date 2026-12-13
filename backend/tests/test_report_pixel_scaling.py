@@ -82,19 +82,8 @@ def test_hip_angle_top_uses_pixel_space():
     assert measurement.status == "below_range"
 
 
-def test_frames_without_dims_fall_back_to_raw_coordinates():
-    report = build_report(make_pose_results(bottom=PIXEL_BOTTOM), dims=None)
-
-    # In raw normalized space the same points give the distorted 150.6 value,
-    # which also flips the status from below_range to above_range.
-    assert report.measurements.kneeAngleBottom.value == pytest.approx(150.6)
-    assert report.measurements.kneeAngleBottom.status == "above_range"
-
-
-def test_frame_with_partial_dims_falls_back_to_raw():
-    report = build_report(
-        make_pose_results(bottom=PIXEL_BOTTOM),
-        dims={BOTTOM_FRAME_ID: (1920, None)},
-    )
-
-    assert report.measurements.kneeAngleBottom.value == pytest.approx(150.6)
+@pytest.mark.parametrize("dims", [(None, None), (1920, None), (0, 1080), (-1, 1080)])
+def test_missing_dimensions_never_use_distorted_coordinates(dims):
+    report = build_report(make_pose_results(bottom=PIXEL_BOTTOM), {BOTTOM_FRAME_ID: dims})
+    assert report.measurements.kneeAngleBottom.status == "invalid"
+    assert not any(item.area == "saddle_height" for item in report.recommendations)

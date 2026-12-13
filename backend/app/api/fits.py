@@ -11,10 +11,10 @@ from app.schemas import (
     ExtractFramesResponse,
     FitMeasurement,
     FitReport,
+    FitSession,
     FitSessionResponse,
     MeasurementName,
     MeasurementValue,
-    PoseResult,
     Recommendation,
     SaveSelectedFramesRequest,
     SaveSelectedFramesResponse,
@@ -152,8 +152,11 @@ def analyze_fit_session(fit_id: str) -> AnalyzeFitResponse:
         )
 
     _validate_selected_frames(fit_session, frames)
+    fit_session = storage_service.update_fit_session_status(fit_session, "analyzing")
     try:
-        pose_results = _get_or_create_pose_results(fit_session, frames)
+        # Frame IDs repeat after extraction. Always infer from the three current images.
+        pose_results = analysis_service.analyze_selected_frames(fit_session, frames)
+        storage_service.attach_pose_results(fit_session, pose_results)
         report = report_service.build_report(fit_session, frames, pose_results)
         updated_fit_session = storage_service.attach_report(fit_session, report)
     except Exception:
@@ -170,7 +173,7 @@ def analyze_fit_session(fit_id: str) -> AnalyzeFitResponse:
 @router.get("/{fit_id}/report", response_model=FitReport, response_model_exclude_none=True)
 def get_fit_report(fit_id: str) -> FitReport:
     fit_session = _get_existing_fit_session(fit_id)
-    report = storage_service.get_report(fit_session.id)
+    report = _current_report(fit_session)
     if report is None:
         raise APIErrorException(
             code="REPORT_NOT_FOUND",
@@ -230,7 +233,7 @@ def _get_existing_fit_session(fit_id: str):
 
 def _get_comparable_report(fit_id: str, field_name: str) -> FitReport:
     fit_session = _get_existing_fit_session(fit_id)
-    report = storage_service.get_report(fit_session.id)
+    report = _current_report(fit_session)
     if report is None:
         raise APIErrorException(
             code="REPORT_NOT_FOUND",
@@ -269,6 +272,8 @@ def _measurement_differences(
         # Invalid values can be failure sentinels or rejected computed angles,
         # rather than measurements. This also applies to stored legacy reports.
         if before.status == "invalid" or after.status == "invalid":
+            continue
+        if before.confidence == "low" or after.confidence == "low":
             continue
 
         differences[measurement_name] = CompareMeasurementDifference(
@@ -335,30 +340,10 @@ def _validate_selected_frames(fit_session, frames) -> None:
         )
 
 
-def _get_or_create_pose_results(fit_session, frames) -> list[PoseResult]:
-    pose_results = storage_service.get_pose_results(fit_session.id)
-    if _pose_results_match_selection(fit_session, pose_results):
-        return pose_results
-
-    pose_results = analysis_service.analyze_selected_frames(fit_session, frames)
-    storage_service.attach_pose_results(fit_session, pose_results)
-    return pose_results
-
-
-def _pose_results_match_selection(fit_session, pose_results: list[PoseResult]) -> bool:
-    if fit_session.selectedFrames is None:
-        return False
-
-    expected = {
-        "bottom": fit_session.selectedFrames.bottom,
-        "top": fit_session.selectedFrames.top,
-        "stable": fit_session.selectedFrames.stable,
-    }
-    if any(result.analysisVersion != ANALYSIS_VERSION for result in pose_results):
-        return False
-
-    actual = {result.frameType: result.frameId for result in pose_results}
-    return all(actual.get(frame_type) == frame_id for frame_type, frame_id in expected.items())
+def _current_report(fit_session: FitSession) -> FitReport | None:
+    if fit_session.reportVersion != ANALYSIS_VERSION or fit_session.status not in {"completed", "failed"}:
+        return None
+    return storage_service.get_report(fit_session.id)
 
 
 def _report_response(report: FitReport) -> FitReport:
