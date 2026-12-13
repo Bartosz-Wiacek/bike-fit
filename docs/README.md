@@ -10,7 +10,5 @@ Read `AGENTS.md` first, then use these docs in this order:
 6. `10-testing-and-validation.md` - required tests and manual validation.
 7. `01-project-concept.md` - product concept and guiding principles.
 8. `02-architecture-and-tech-stack.md` - architecture and technology choices.
-9. `03-roadmap.md` - phased implementation roadmap.
-10. `08-manual-setup-and-accounts.md` - local tools, manual setup, and optional external services.
 
 Do not add features outside the documented MVP scope.
