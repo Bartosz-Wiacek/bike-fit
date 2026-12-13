@@ -36,6 +36,6 @@ async def validation_exception_handler(_: Request, exc: RequestValidationError) 
         content=error_payload(
             "VALIDATION_ERROR",
             "The request body or parameters are invalid.",
-            {"errors": exc.errors()},
+            {"errors": [{"loc": error["loc"], "type": error["type"]} for error in exc.errors()]},
         ),
     )

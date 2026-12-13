@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 from datetime import UTC, datetime
@@ -51,9 +52,7 @@ class FrameService:
                 frame_count=frame_count,
                 video_path=video_path,
                 output_dir=temporary_frames_dir,
-                stored_path=lambda filename: str(
-                    (frames_dir / filename).relative_to(self.backend_dir)
-                ),
+                stored_path=lambda filename: os.path.relpath(frames_dir / filename, self.backend_dir),
                 image_url=lambda filename: (
                     f"/static/fits/{fit_session.id}/frames/{filename}"
                 ),

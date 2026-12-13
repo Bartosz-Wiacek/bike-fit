@@ -1,4 +1,4 @@
-from fastapi import APIRouter, File, Query, UploadFile
+from fastapi import APIRouter, Query, UploadFile
 
 from app.api.errors import APIErrorException
 from app.schemas import (
@@ -6,9 +6,9 @@ from app.schemas import (
     CompareMeasurementDifference,
     CompareSessionsResponse,
     CreateFitSessionRequest,
+    ExtractedFrameResponse,
     ExtractFramesRequest,
     ExtractFramesResponse,
-    ExtractedFrameResponse,
     FitMeasurement,
     FitReport,
     FitSessionResponse,
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/fits", tags=["fits"])
 object_storage = configured_object_storage()
 storage_service = StorageService(object_storage=object_storage)
 video_service = VideoService(object_storage=object_storage)
-frame_service = FrameService(object_storage=object_storage)
+frame_service = FrameService(upload_dir=video_service.upload_dir, object_storage=object_storage)
 analysis_service = AnalysisService(
     pose_service=PoseService(),
     object_storage=object_storage,
@@ -48,7 +48,7 @@ def create_fit_session(request: CreateFitSessionRequest) -> FitSessionResponse:
 
 
 @router.post("/{fit_id}/video", response_model=UploadVideoResponse, response_model_exclude_none=True)
-def upload_video(fit_id: str, file: UploadFile = File(...)) -> UploadVideoResponse:
+def upload_video(fit_id: str, file: UploadFile) -> UploadVideoResponse:
     fit_session = _get_existing_fit_session(fit_id)
     video = video_service.save_upload(fit_id, file)
     updated_fit_session = storage_service.attach_video(fit_session, video)

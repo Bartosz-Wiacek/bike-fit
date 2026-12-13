@@ -14,10 +14,8 @@ from app.schemas import (
 )
 from app.services.analysis_service import AnalysisService
 from app.services.frame_service import FrameService
-from app.services.pose_service import (
-    PoseDetectionResult,
-    PoseLandmark as DetectedPoseLandmark,
-)
+from app.services.pose_service import PoseDetectionResult
+from app.services.pose_service import PoseLandmark as DetectedPoseLandmark
 from app.services.report_service import ReportService
 from app.services.video_service import VideoService
 from tests.factories import make_pose_results
@@ -80,7 +78,7 @@ def test_video_upload_uses_temp_file_then_persists_only_in_r2(monkeypatch):
         },
     )
     upload = UploadFile(
-        file=BytesIO(b"video"),
+        file=BytesIO(b"0000ftypisom"),
         filename="ride.mp4",
         headers={"content-type": "video/mp4"},
     )
@@ -88,7 +86,7 @@ def test_video_upload_uses_temp_file_then_persists_only_in_r2(monkeypatch):
     video = service.save_upload("fit_test", upload)
 
     assert video.storagePath == "fits/fit_test/source/video.mp4"
-    assert object_storage.objects[video.storagePath] == b"video"
+    assert object_storage.objects[video.storagePath] == b"0000ftypisom"
     assert all(
         not source_path.exists()
         for source_path in object_storage.upload_source_paths

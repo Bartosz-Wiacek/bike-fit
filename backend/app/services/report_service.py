@@ -28,7 +28,6 @@ from app.services.image_file_service import write_image_atomic
 from app.services.object_storage_service import ObjectStorageService
 from app.services.side_selection import BOTH_SIDES_LOW_CONFIDENCE
 
-
 ANGLE_COLOR = (69, 106, 182)
 SKELETON_COLOR = (190, 106, 45)
 POINT_COLOR = (45, 143, 91)

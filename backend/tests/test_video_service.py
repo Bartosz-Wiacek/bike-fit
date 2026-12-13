@@ -8,7 +8,7 @@ from app.services import video_service
 from app.services.video_service import VideoService
 
 
-def _upload_file(content: bytes = b"video") -> UploadFile:
+def _upload_file(content: bytes = b"0000ftypisom") -> UploadFile:
     return UploadFile(file=BytesIO(content), filename="ride.mp4")
 
 
@@ -107,3 +107,22 @@ def test_metadata_uses_opencv_duration_when_ffprobe_is_unavailable(
         "height": 1080,
     }
     assert capture.released
+
+
+@pytest.mark.parametrize("duration", [None, 0, float("nan"), -1])
+def test_bad_metadata_preserves_previous_upload(monkeypatch, tmp_path, duration):
+    service = VideoService(upload_dir=tmp_path)
+    source = tmp_path / "fit_test" / "source.mp4"
+    source.parent.mkdir()
+    source.write_bytes(b"previous")
+    monkeypatch.setattr(service, "_extract_metadata", lambda _: _metadata(duration))
+    with pytest.raises(APIErrorException) as raised:
+        service.save_upload("fit_test", _upload_file())
+    assert raised.value.code == "INVALID_VIDEO"
+    assert source.read_bytes() == b"previous"
+
+
+def test_reject_disguised_text_before_decoder(tmp_path):
+    with pytest.raises(APIErrorException) as raised:
+        VideoService(upload_dir=tmp_path).save_upload("fit_test", _upload_file(b"not a video"))
+    assert raised.value.code == "INVALID_VIDEO"

@@ -1,3 +1,4 @@
+import os
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -79,7 +80,7 @@ class AnalysisService:
                     code="POSE_DETECTION_FAILED",
                     message="Pose detection could not run for a selected frame.",
                     status_code=400,
-                    details={"fitId": fit_session.id, "frameId": frame.id, "reason": str(exc)},
+                    details={"fitId": fit_session.id, "frameId": frame.id},
                 ) from exc
 
         # One camera records the whole session, so one body side is chosen
@@ -157,10 +158,9 @@ class AnalysisService:
         created_at: datetime,
     ) -> PoseResult:
         if self.object_storage is None:
-            overlay_filename = f"{frame.id}.jpg"
+            overlay_filename = f"{frame_type}.jpg"
             overlay_path = (
-                self.backend_dir
-                / "uploads"
+                image_path.parent.parent
                 / fit_session.id
                 / "overlays"
                 / overlay_filename
@@ -186,7 +186,7 @@ class AnalysisService:
         if self.object_storage is not None and detection_result.selectedLandmarks:
             overlay_image_path = stored_overlay_path
         elif detection_result.overlayImagePath is not None:
-            overlay_image_path = str(Path(detection_result.overlayImagePath).relative_to(self.backend_dir))
+            overlay_image_path = os.path.relpath(detection_result.overlayImagePath, self.backend_dir)
 
         return PoseResult(
             id=f"pose_{frame_type}_{frame.id}",

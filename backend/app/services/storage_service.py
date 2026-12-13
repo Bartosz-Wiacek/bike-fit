@@ -40,7 +40,7 @@ class StorageService:
     def create_fit_session(self, request: CreateFitSessionRequest) -> FitSession:
         now = datetime.now(UTC)
         fit_session = FitSession(
-            id=f"fit_{uuid4().hex[:12]}",
+            id=f"fit_{uuid4().hex}",
             bikeType=request.bikeType,
             goal=request.goal,
             notes=request.notes,

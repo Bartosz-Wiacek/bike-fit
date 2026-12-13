@@ -3,7 +3,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
 BikeType = Literal["road", "triathlon_aero"]
 FitGoal = Literal["comfort", "balanced", "performance"]
 FitSessionStatus = Literal[
@@ -45,13 +44,13 @@ MeasurementName = Literal[
 
 
 class APIModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class CreateFitSessionRequest(APIModel):
     bikeType: BikeType
     goal: FitGoal
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=2000)
 
 
 class VideoAsset(APIModel):
