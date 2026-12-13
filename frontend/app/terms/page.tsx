@@ -5,9 +5,9 @@ export const metadata: Metadata = {
   description: "Terms of use and safety disclaimer for Bike Fit Analyzer"
 };
 
-const operatorName = process.env.NEXT_PUBLIC_PRIVACY_CONTROLLER_NAME || "Bartosz Wiącek";
-const operatorContact = process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL || "bartek.wiacek1@gmail.com";
-const operatorLocation = process.env.NEXT_PUBLIC_PRIVACY_CONTROLLER_LOCATION || "Polska, Warszawa";
+const operatorName = process.env.NEXT_PUBLIC_PRIVACY_CONTROLLER_NAME || "Local operator";
+const operatorContact = process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL || "contact@example.com";
+const operatorLocation = process.env.NEXT_PUBLIC_PRIVACY_CONTROLLER_LOCATION || "Local installation";
 
 const effectiveDate = "July 7, 2026";
 
@@ -30,7 +30,7 @@ const sections = [
   {
     title: "What the service provides",
     body: [
-      "The service is a free MVP that analyzes a side-view indoor trainer cycling video, lets you manually select key frames, estimates basic bike-fit angles, and generates cautious rule-based recommendations.",
+      "The service is a free tool that analyzes a side-view indoor trainer cycling video, lets you manually select key frames, estimates basic bike-fit angles, and generates cautious rule-based recommendations.",
       "The service does not provide accounts, paid plans, subscriptions, appointments, professional fitting services, medical services, or emergency support."
     ]
   },
@@ -54,7 +54,7 @@ const sections = [
     title: "Eligibility",
     body: [
       "You must be at least 18 years old to use the service.",
-      "The service is not intended for minors, and this MVP does not provide a parental or guardian consent flow.",
+      "The service is not intended for minors, and this app does not provide a parental or guardian consent flow.",
       "Minors must not use the service, and parents or guardians must not upload videos on behalf of minors.",
       "Do not upload videos of children, minors, bystanders, or any person who has not clearly agreed to the upload and processing."
     ]
@@ -78,8 +78,8 @@ const sections = [
   {
     title: "Data retention and privacy",
     body: [
-      "Uploaded raw videos are kept for up to 24 hours to debug failed reports, then deleted.",
-      "Extracted frames, overlays, pose results, reports, and fit session metadata are deleted after 7 days unless deletion is requested earlier.",
+      "Uploaded raw videos are eligible for deletion after 24 hours by default, when the operator runs cleanup.",
+      "Extracted frames, overlays, pose results, reports, and fit session metadata are eligible for deletion after 7 days by default, when the operator runs cleanup.",
       `The Privacy Policy explains what data is collected, why it is processed, who helps process it, and how to request deletion. Deletion requests can be sent to ${operatorContact}.`
     ]
   },
@@ -93,9 +93,9 @@ const sections = [
   {
     title: "Availability and changes",
     body: [
-      "The service is provided as a free MVP and may be changed, limited, interrupted, or discontinued.",
+      "The service is provided as a free app and may be changed, limited, interrupted, or discontinued.",
       "Reports and uploaded media are temporary and may be deleted according to the retention windows above.",
-      "The terms may be updated as the MVP changes. The effective date should be updated when material changes are made."
+      "The terms may be updated as the app changes."
     ]
   },
   {
@@ -126,10 +126,15 @@ export default function TermsPage() {
   return (
     <article className="mx-auto max-w-3xl">
       <div className="rounded-3xl border border-ink/10 bg-paper/80 p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-clay">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-clay">
           Terms and disclaimer
         </p>
         <h1 className="mt-4 text-4xl font-bold tracking-tight">Terms and Disclaimer</h1>
+        {(!process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL || process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL === "contact@example.com") && (
+          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+            Local installation. The contact details below are examples. Manage stored data on the computer running the app.
+          </p>
+        )}
         <p className="mt-4 text-sm leading-6 text-ink/70">
           Effective date: {effectiveDate}. These terms explain how you may use Bike Fit Analyzer,
           what the service does not promise, and what responsibilities apply when you upload a
@@ -141,7 +146,7 @@ export default function TermsPage() {
         {sections.map((section) => (
           <section key={section.title} className="rounded-3xl border border-ink/10 bg-white/55 p-6">
             <h2 className="text-xl font-semibold">{section.title}</h2>
-            <div className="mt-4 space-y-3 text-sm leading-6 text-ink/75">
+            <div className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-6 text-ink/75 marker:font-bold marker:text-clay">
               {section.body.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}

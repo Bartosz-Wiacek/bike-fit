@@ -7,8 +7,8 @@ const config: Config = {
       colors: {
         ink: "#17211b",
         paper: "#f6f1e8",
-        moss: "#62765a",
-        clay: "#b66a45"
+        moss: "#425b3b",
+        clay: "#924927"
       }
     }
   },

@@ -60,3 +60,12 @@ def _side_confidence(side: str, detected_frames: Sequence[Mapping[str, float]]) 
         for landmark_name in REQUIRED_SIDE_LANDMARKS
     ]
     return sum(visibilities) / len(visibilities)
+
+
+def landmark_confidence(visibility: float | None, presence: float | None) -> float:
+    """Conservative score for models that supply both fields."""
+    if visibility is None or not 0 <= visibility <= 1:
+        return 0.0
+    if presence is None:
+        return visibility
+    return min(visibility, presence) if 0 <= presence <= 1 else 0.0

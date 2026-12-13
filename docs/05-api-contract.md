@@ -406,9 +406,12 @@ GET /fits/compare?beforeFitId={beforeFitId}&afterFitId={afterFitId}
 
 Notes on the current implementation:
 
-- `differences` contains every measurement present in both reports. Because a report
-  always carries all five measurements, all five appear here (the example above is
-  abbreviated).
+- `differences` contains measurements present in both reports whose status is not
+  `invalid` on either side and with at least medium confidence on both sides. Invalid values (including numeric failure sentinels)
+  are omitted before subtraction; valid zero-degree values remain comparable.
+  If all five measurements qualify in both reports, all five appear here (the
+  example above is abbreviated). If none are comparable, the existing structured
+  `REPORT_INCOMPLETE` error is returned with HTTP 400.
 - `summary` is a generic count of how many shared measurements changed, for example
   `"The second recording changed 2 shared measurements."`, rather than per-measurement prose.
 
@@ -428,24 +431,15 @@ ANALYSIS_FAILED
 REPORT_NOT_FOUND
 ```
 
-## MVP Simplification Option
+## Request and report safeguards
 
-For a very first local prototype, the entire flow can be collapsed into:
+Uploads require a multipart body with Content-Length (411 if missing), a supported
+extension, matching container family, and readable metadata. The default caps are
+200 MiB and 30 seconds. Dimensions are limited to 8192 per axis and 16,777,216
+pixels total, with a frame rate up to 480 fps. Returned filenames are generic.
+Session notes accept up to 2,000 characters.
 
-```txt
-POST /analyze
-```
-
-The request accepts:
-
-- Video file.
-- Bike type.
-- Goal.
-
-The response returns:
-
-- Extracted frames.
-- Measurements.
-- Recommendations.
-
-However, for a real web app, the session-based API above is better.
+A new video, frame extraction, selection or analysis invalidates the previous
+report. An absent or older engine version also yields `REPORT_NOT_FOUND` (404).
+Run analysis again before reading or comparing. A completed attempt with failed
+measurements still has a report explaining the failure.

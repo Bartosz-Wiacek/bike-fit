@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ExtractedFrame,
-  FitSession,
+  type ExtractedFrame,
+  type FitSession,
   analyzeFitSession,
   assetUrl,
   getFitSession,
@@ -54,7 +54,7 @@ export function FramesClient({ fitId }: FramesClientProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, startSaveTransition] = useTransition();
   const [isAnalyzing, startAnalyzeTransition] = useTransition();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -99,21 +99,9 @@ export function FramesClient({ fitId }: FramesClientProps) {
       return;
     }
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setPreviewFrame(null);
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      previouslyFocused?.focus();
-    };
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
   }, [previewFrame]);
 
   const canSave = Boolean(
@@ -206,18 +194,17 @@ export function FramesClient({ fitId }: FramesClientProps) {
 
   return (
     <section className="max-w-6xl">
-      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-clay">Frame selection</p>
+      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-clay">Frame selection</p>
       <h1 className="mt-3 text-3xl font-bold tracking-tight">Select key frames</h1>
       <p className="mt-4 max-w-3xl text-ink/75">
-        Fit session <span className="font-mono">{fitId}</span>. Pick the manually selected frames
-        used later for pose analysis: bottom pedal, top pedal, and stable riding position.
+        Fit session <span className="font-mono">{fitId}</span>. Choose the bottom and top of the pedal stroke, then a frame with your usual riding posture.
       </p>
       <p className="mt-3 max-w-3xl text-sm text-ink/65">
         Click any thumbnail to preview it larger, then assign it to bottom, top, or stable.
       </p>
 
       {fitSession ? (
-        <p className="mt-3 text-sm text-ink/60">Current status: {fitSession.status}</p>
+        <p className="mt-3 text-sm text-ink/60">Current status: {fitSession.status.replaceAll("_", " ")}</p>
       ) : null}
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
@@ -248,13 +235,13 @@ export function FramesClient({ fitId }: FramesClientProps) {
       </div>
 
       {error ? (
-        <p className="mt-6 rounded-2xl border border-red-900/20 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <p role="alert" className="mt-6 rounded-2xl border border-red-900/20 bg-red-50 px-4 py-3 text-sm text-red-900">
           {error}
         </p>
       ) : null}
 
       {statusMessage ? (
-        <p className="mt-6 rounded-2xl border border-moss/20 bg-white/60 px-4 py-3 text-sm text-ink/75">
+        <p role="status" className="mt-6 rounded-2xl border border-moss/20 bg-white/60 px-4 py-3 text-sm text-ink/75">
           {statusMessage}
         </p>
       ) : null}
@@ -284,7 +271,7 @@ export function FramesClient({ fitId }: FramesClientProps) {
               <img
                 src={assetUrl(frame.imageUrl)}
                 alt={`${frame.id} at ${frame.timestampSeconds.toFixed(2)} seconds`}
-                className="aspect-video w-full bg-white/50 object-cover"
+                className="aspect-video w-full bg-white/50 object-contain"
               />
               <span className="block p-4">
                 <span className="block font-mono text-sm font-semibold">{frame.id}</span>
@@ -303,18 +290,14 @@ export function FramesClient({ fitId }: FramesClientProps) {
       </div>
 
       {previewFrame ? (
-        <div
+        <dialog
           ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
+          onCancel={() => setPreviewFrame(null)}
           aria-label={`Preview ${previewFrame.id}`}
-          tabIndex={-1}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 outline-none"
-          onClick={() => setPreviewFrame(null)}
+          className="m-auto w-[94vw] max-w-5xl rounded-3xl bg-paper text-ink backdrop:bg-ink/75"
         >
           <div
             className="max-h-[92vh] w-full max-w-5xl overflow-auto rounded-3xl bg-paper shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 p-4">
               <div>
@@ -381,7 +364,7 @@ export function FramesClient({ fitId }: FramesClientProps) {
               })}
             </div>
           </div>
-        </div>
+        </dialog>
       ) : null}
 
       <div className="mt-8 flex flex-wrap gap-3">

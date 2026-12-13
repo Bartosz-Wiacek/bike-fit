@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.report_service import LOW_CONFIDENCE_NOTE, ReportService, bucket_confidence
+from app.services.report_service import ReportService, bucket_confidence
 from app.services.side_selection import BOTH_SIDES_LOW_CONFIDENCE
 from tests.factories import (
     BOTTOM_FRAME_ID,
@@ -69,7 +69,7 @@ def test_measurement_confidence_ignores_unused_landmarks():
     assert report.measurements.kneeAngleBottom.confidence == "high"
 
 
-def test_low_confidence_out_of_range_measurement_gets_downgraded_recommendation():
+def test_low_confidence_out_of_range_measurement_only_requests_recording():
     report = build_report(
         make_pose_results(bottom=bottom_landmarks(134), bottom_visibility={"ankle": 0.5})
     )
@@ -79,14 +79,8 @@ def test_low_confidence_out_of_range_measurement_gets_downgraded_recommendation(
         for recommendation in report.recommendations
         if recommendation.area == "saddle_height"
     ]
-    assert len(saddle_recommendations) == 1
-    assert saddle_recommendations[0].severity == "low"
-    assert LOW_CONFIDENCE_NOTE in saddle_recommendations[0].message
-    assert not any(
-        recommendation.severity == "medium"
-        and recommendation.relatedMeasurement == "kneeAngleBottom"
-        for recommendation in report.recommendations
-    )
+    assert not saddle_recommendations
+    assert {item.area for item in report.recommendations} == {"recording_quality"}
 
 
 def test_high_confidence_out_of_range_measurement_keeps_medium_recommendation():
@@ -99,7 +93,7 @@ def test_high_confidence_out_of_range_measurement_keeps_medium_recommendation():
     ]
     assert len(saddle_recommendations) == 1
     assert saddle_recommendations[0].severity == "medium"
-    assert LOW_CONFIDENCE_NOTE not in saddle_recommendations[0].message
+    assert "raising" in saddle_recommendations[0].nextAction
 
 
 def test_report_warnings_preserve_machine_codes_with_human_messages():
@@ -161,3 +155,17 @@ def test_both_sides_low_warning_is_deduplicated_and_humanized():
     assert "Both body sides" in side_warnings[0].message
     assert report.summary is not None
     assert report.summary.status == "low_confidence"
+
+
+def test_low_presence_blocks_adjustments_despite_high_visibility():
+    poses = make_pose_results(bottom=bottom_landmarks(134))
+    next(p for p in poses[0].landmarks if p.name == "ankle").presence = 0.1
+    report = build_report(poses)
+    assert report.measurements.kneeAngleBottom.confidence == "low"
+    assert {item.area for item in report.recommendations} == {"recording_quality"}
+
+
+def test_out_of_frame_point_invalidates_affected_angle():
+    poses = make_pose_results()
+    next(p for p in poses[0].landmarks if p.name == "ankle").x = 1.01
+    assert build_report(poses).measurements.kneeAngleBottom.status == "invalid"

@@ -67,3 +67,11 @@ def test_documented_measurement_helpers_use_expected_landmark_points():
         "shoulderAngle",
         "elbowAngle",
     }
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_coordinates_cannot_become_real_angles(value):
+    with pytest.raises(InvalidAngleError):
+        calculate_angle((value, 0), (0, 0), (1, 1))
+    with pytest.raises(InvalidAngleError):
+        torsoAngle({"hip": (0, 0), "shoulder": (1, value)})

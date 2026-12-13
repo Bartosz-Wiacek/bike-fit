@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 from datetime import UTC, datetime
@@ -51,9 +52,7 @@ class FrameService:
                 frame_count=frame_count,
                 video_path=video_path,
                 output_dir=temporary_frames_dir,
-                stored_path=lambda filename: str(
-                    (frames_dir / filename).relative_to(self.backend_dir)
-                ),
+                stored_path=lambda filename: os.path.relpath(frames_dir / filename, self.backend_dir),
                 image_url=lambda filename: (
                     f"/static/fits/{fit_session.id}/frames/{filename}"
                 ),
@@ -186,7 +185,8 @@ class FrameService:
             )
 
         video_path = self.backend_dir / fit_session.video.storagePath
-        if not video_path.exists():
+        expected = self.upload_dir.resolve() / fit_session.id / video_path.name
+        if not video_path.is_file() or video_path.resolve() != expected or not video_path.name.startswith("source."):
             raise APIErrorException(
                 code="VIDEO_NOT_FOUND",
                 message="Uploaded video file was not found.",

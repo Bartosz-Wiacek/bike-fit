@@ -140,7 +140,7 @@ class CleanupService:
         candidates = (
             source_path
             for fit_dir in self.upload_dir.iterdir()
-            if fit_dir.is_dir()
+            if fit_dir.is_dir() and not fit_dir.is_symlink()
             for source_path in fit_dir.glob("source.*")
         )
         return self._cleanup_files(candidates, cutoff, dry_run)
@@ -152,7 +152,7 @@ class CleanupService:
         candidates = (
             media_path
             for fit_dir in self.upload_dir.iterdir()
-            if fit_dir.is_dir()
+            if fit_dir.is_dir() and not fit_dir.is_symlink()
             for directory_name in ("frames", "overlays")
             for media_path in self._files_under(fit_dir / directory_name)
         )
@@ -210,7 +210,7 @@ class CleanupService:
         return removed_directories
 
     def _files_under(self, directory: Path):
-        if not directory.exists():
+        if not directory.exists() or directory.is_symlink():
             return ()
 
         return (path for path in directory.rglob("*") if path.is_file())

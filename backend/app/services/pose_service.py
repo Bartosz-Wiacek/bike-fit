@@ -1,5 +1,6 @@
-from dataclasses import dataclass
+import math
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -11,6 +12,7 @@ from app.services.image_file_service import write_image_atomic
 from app.services.side_selection import (
     LOW_CONFIDENCE_THRESHOLD,
     REQUIRED_SIDE_LANDMARKS,
+    landmark_confidence,
     select_session_side,
 )
 
@@ -95,7 +97,7 @@ class PoseService:
         self.model_path = (
             Path(configured_model_path)
             if configured_model_path
-            else backend_dir / "models" / "pose_landmarker_lite.task"
+            else backend_dir / "models" / "pose_landmarker_full.task"
         )
 
     def detect_pose(
@@ -179,23 +181,25 @@ class PoseService:
         )
 
     def visibility_map(self, landmarks: dict[str, PoseLandmark]) -> dict[str, float]:
-        return {name: landmark.visibility or 0.0 for name, landmark in landmarks.items()}
+        return {name: landmark_confidence(landmark.visibility, landmark.presence) for name, landmark in landmarks.items()}
 
     def _normalize_landmarks(self, raw_landmarks) -> dict[str, PoseLandmark]:
         landmarks: dict[str, PoseLandmark] = {}
         for index, raw_landmark in enumerate(raw_landmarks):
+            if not (0 <= raw_landmark.x <= 1 and 0 <= raw_landmark.y <= 1 and math.isfinite(raw_landmark.z)):
+                continue
+            visibility = getattr(raw_landmark, "visibility", None)
+            presence = getattr(raw_landmark, "presence", None)
+            if any(score is not None and not 0 <= score <= 1 for score in (visibility, presence)):
+                continue
             name = POSE_LANDMARK_NAMES[index] if index < len(POSE_LANDMARK_NAMES) else f"landmark_{index}"
             landmarks[name] = PoseLandmark(
                 name=name,
                 x=float(raw_landmark.x),
                 y=float(raw_landmark.y),
                 z=float(raw_landmark.z),
-                visibility=float(raw_landmark.visibility)
-                if hasattr(raw_landmark, "visibility")
-                else None,
-                presence=float(raw_landmark.presence)
-                if hasattr(raw_landmark, "presence")
-                else None,
+                visibility=visibility,
+                presence=presence,
             )
 
         return landmarks
@@ -229,9 +233,8 @@ class PoseService:
 
     def _average_confidence(self, landmarks) -> float:
         confidences = [
-            landmark.visibility
+            landmark_confidence(landmark.visibility, landmark.presence)
             for landmark in landmarks
-            if landmark.visibility is not None
         ]
         if not confidences:
             return 0.0
@@ -251,7 +254,7 @@ class PoseService:
         low_confidence = [
             landmark_name
             for landmark_name, landmark in selected_landmarks.items()
-            if (landmark.visibility or 0.0) < LOW_CONFIDENCE_THRESHOLD
+            if (landmark_confidence(landmark.visibility, landmark.presence)) < LOW_CONFIDENCE_THRESHOLD
         ]
         if low_confidence:
             warnings.append(f"LOW_LANDMARK_CONFIDENCE:{','.join(low_confidence)}")
@@ -308,4 +311,4 @@ class PoseService:
     def _pixel_point(self, landmark: PoseLandmark, width: int, height: int) -> tuple[int, int]:
         x = min(max(landmark.x, 0.0), 1.0)
         y = min(max(landmark.y, 0.0), 1.0)
-        return int(x * width), int(y * height)
+        return min(int(x * width), width - 1), min(int(y * height), height - 1)

@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -59,23 +60,19 @@ class VideoService:
         fit_upload_dir.mkdir(parents=True, exist_ok=True)
         storage_path = fit_upload_dir / f"source.{extension}"
 
-        size_bytes = self._write_upload(
-            file,
-            storage_path,
-            self._max_video_size_bytes(),
-        )
-        try:
-            metadata = self._extract_metadata(storage_path)
-            self._validate_duration(metadata.get("durationSeconds"))
-        except Exception:
-            storage_path.unlink(missing_ok=True)
-            raise
+        if fit_upload_dir.resolve() != self.upload_dir.resolve() / fit_id:
+            raise APIErrorException("INVALID_VIDEO", "Invalid upload directory.", 400)
+        with tempfile.TemporaryDirectory(dir=fit_upload_dir) as directory:
+            candidate = Path(directory) / storage_path.name
+            size_bytes = self._write_upload(file, candidate, self._max_video_size_bytes())
+            metadata = self._validated_metadata(candidate)
+            candidate.replace(storage_path)
 
         return self._video_asset(
             fit_id=fit_id,
             file=file,
             extension=extension,
-            storage_path=str(storage_path.relative_to(self.backend_dir)),
+            storage_path=os.path.relpath(storage_path, self.backend_dir),
             size_bytes=size_bytes,
             metadata=metadata,
         )
@@ -94,8 +91,7 @@ class VideoService:
                 temporary_video_path,
                 self._max_video_size_bytes(),
             )
-            metadata = self._extract_metadata(temporary_video_path)
-            self._validate_duration(metadata.get("durationSeconds"))
+            metadata = self._validated_metadata(temporary_video_path)
             self.object_storage.upload_file(
                 temporary_video_path,
                 object_key,
@@ -122,7 +118,7 @@ class VideoService:
         metadata: dict[str, float | int | None],
     ) -> VideoAsset:
         video_id = f"video_{uuid4().hex[:12]}"
-        safe_display_filename = self._safe_display_filename(file.filename, extension)
+        safe_display_filename = f"video.{extension}"
         return VideoAsset(
             id=video_id,
             fitSessionId=fit_id,
@@ -141,7 +137,7 @@ class VideoService:
     def _validated_extension(self, filename: str | None) -> str:
         extension = Path(filename or "").suffix.lower().lstrip(".")
         allowed_extensions = self._allowed_extensions()
-        if extension not in allowed_extensions:
+        if extension not in allowed_extensions & DEFAULT_ALLOWED_EXTENSIONS:
             raise APIErrorException(
                 code="INVALID_VIDEO",
                 message="The uploaded file is not a supported video format.",
@@ -185,6 +181,7 @@ class VideoService:
             ffprobe_path,
             "-v",
             "error",
+            "-protocol_whitelist", "file",
             "-select_streams",
             "v:0",
             "-show_entries",
@@ -264,23 +261,34 @@ class VideoService:
     def _max_video_size_bytes(self) -> int:
         return max_video_size_bytes()
 
-    def _validate_duration(self, duration_seconds: float | int | None) -> None:
-        if duration_seconds is None:
-            return
+    def _validated_metadata(self, path: Path) -> dict[str, float | int | None]:
+        with path.open("rb") as stream:
+            header = stream.read(12)
+        is_container = (
+            header.startswith(b"\x1a\x45\xdf\xa3") if path.suffix == ".webm"
+            else header[4:8] in {b"ftyp", b"moov", b"mdat", b"wide"}
+        )
+        if not is_container:
+            raise APIErrorException("INVALID_VIDEO", "Unsupported video container.", 400)
+
+        metadata = self._extract_metadata(path)
+        duration = metadata.get("durationSeconds") or 0
+        width = metadata.get("width") or 0
+        height = metadata.get("height") or 0
+        fps = metadata.get("fps") or 0
+        if not (math.isfinite(duration) and duration > 0 and 0 < fps <= 480
+                and 0 < width <= 8192 and 0 < height <= 8192 and width * height <= 16_777_216):
+            raise APIErrorException("INVALID_VIDEO", "Unreadable or unsupported video metadata.", 400)
 
         max_duration_seconds = max_video_duration_seconds()
-        if duration_seconds > max_duration_seconds:
+        if duration > max_duration_seconds:
             raise APIErrorException(
                 code="VIDEO_TOO_LONG",
                 message="The uploaded video exceeds the maximum allowed duration.",
                 status_code=413,
                 details={"maxDurationSeconds": max_duration_seconds},
             )
-
-    def _safe_display_filename(self, filename: str | None, extension: str) -> str:
-        stem = Path(filename or "video").stem
-        safe_stem = "".join(character if character.isalnum() or character in {"-", "_"} else "_" for character in stem)
-        return f"{safe_stem or 'video'}.{extension}"
+        return metadata
 
     def _parse_float(self, value: object) -> float | None:
         try:

@@ -5,16 +5,16 @@ export const metadata: Metadata = {
   description: "Privacy information for Bike Fit Analyzer uploads and reports"
 };
 
-const controllerName = process.env.NEXT_PUBLIC_PRIVACY_CONTROLLER_NAME || "Bartosz Wiącek";
-const controllerContact = process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL || "bartek.wiacek1@gmail.com";
-const controllerLocation = process.env.NEXT_PUBLIC_PRIVACY_CONTROLLER_LOCATION || "Polska, Warszawa";
+const controllerName = process.env.NEXT_PUBLIC_PRIVACY_CONTROLLER_NAME || "Local operator";
+const controllerContact = process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL || "contact@example.com";
+const controllerLocation = process.env.NEXT_PUBLIC_PRIVACY_CONTROLLER_LOCATION || "Local installation";
 const supervisoryAuthority =
   process.env.NEXT_PUBLIC_PRIVACY_SUPERVISORY_AUTHORITY ||
-  "Prezes Urzędu Ochrony Danych Osobowych (UODO)";
+  "your local data protection authority";
 
 const effectiveDate = "July 7, 2026";
-const rawVideoRetention = "kept for up to 24 hours to debug failed reports, then deleted";
-const reportRetention = "deleted after 7 days unless deletion is requested earlier";
+const rawVideoRetention = "eligible for deletion after 24 hours by default, when the operator runs cleanup";
+const reportRetention = "eligible for deletion after 7 days by default, when the operator runs cleanup";
 
 const sections = [
   {
@@ -37,7 +37,7 @@ const sections = [
     title: "Data we collect",
     body: [
       "Uploaded video file, including any person, bike, room, sound, metadata, or other details visible or contained in the file.",
-      "Video metadata such as filename, file type, file size, duration, frame rate, width, and height.",
+      "Video metadata such as file type, file size, duration, frame rate, width, and height.",
       "Bike type, fit goal, and optional notes that you enter.",
       "Extracted frame images selected from the uploaded video.",
       "Pose landmarks, confidence values, calculated angles, warnings, overlays, recommendations, report data, timestamps, and fit session identifiers.",
@@ -87,9 +87,9 @@ const sections = [
     title: "Processors and service providers",
     body: [
       "The app may use hosting and infrastructure providers to run the frontend, backend, object storage, logs, and security services.",
-      "The deployment uses Vercel for the frontend, Railway or Render for the backend, and Cloudflare R2 for uploaded videos, generated images, and report metadata.",
+      "By default the app stores data on the backend computer. Operators may configure a private S3-compatible bucket instead.",
       "These providers process data only to operate the service and may store or access technical logs according to their own infrastructure and security practices.",
-      "If providers or regions change, this policy should be updated before the change is used for public traffic."
+      "Ask your operator which storage provider is in use before uploading."
     ]
   },
   {
@@ -97,13 +97,13 @@ const sections = [
     body: [
       "The service may use providers with infrastructure, support, or subprocessors outside your country or outside the European Economic Area.",
       "Where required, transfers should rely on appropriate safeguards such as adequacy decisions, standard contractual clauses, or provider data processing terms.",
-      "Provider regions and data processing terms depend on the deployed Vercel, Railway or Render, and Cloudflare R2 configuration used for the public service."
+      "Storage regions depend on the operator’s hosting configuration."
     ]
   },
   {
     title: "Cookies and analytics",
     body: [
-      "The MVP does not intentionally use marketing cookies, advertising cookies, or third-party analytics.",
+      "The app does not intentionally use marketing cookies, advertising cookies, or third-party analytics.",
       "Hosting providers may use strictly necessary technical cookies, security checks, or request logs to deliver and protect the service.",
       "If analytics, marketing pixels, or non-essential cookies are added later, this policy and any required consent flow must be updated first."
     ]
@@ -128,7 +128,7 @@ const sections = [
   {
     title: "Security",
     body: [
-      "The app should use HTTPS, private object storage, non-public media paths, short retention windows, upload limits, and limited operational logging.",
+      "Anyone with the fit ID and access to the server can view session data and images. Keep IDs and report links private.",
       "No internet service can guarantee perfect security. Upload only videos that you are comfortable processing through this service."
     ]
   },
@@ -136,7 +136,7 @@ const sections = [
     title: "Children",
     body: [
       "The service is not intended for children or minors.",
-      "This MVP does not provide a parental or guardian consent flow.",
+      "This app does not provide a parental or guardian consent flow.",
       "Minors must not use the service, and parents or guardians must not upload videos on behalf of minors.",
       "Do not upload videos of children or videos that include children in the background."
     ]
@@ -144,7 +144,7 @@ const sections = [
   {
     title: "Changes",
     body: [
-      "This policy may be updated as the MVP changes. The effective date at the top of the page should be updated when material changes are made.",
+      "This policy may be updated as the app changes.",
       "Do not use this service if you do not agree with the current privacy policy."
     ]
   }
@@ -154,10 +154,15 @@ export default function PrivacyPage() {
   return (
     <article className="mx-auto max-w-3xl">
       <div className="rounded-3xl border border-ink/10 bg-paper/80 p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-clay">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-clay">
           Privacy policy
         </p>
         <h1 className="mt-4 text-4xl font-bold tracking-tight">Privacy Policy</h1>
+        {(!process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL || process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL === "contact@example.com") && (
+          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+            Local installation. The contact details below are examples. Manage stored data on the computer running the app.
+          </p>
+        )}
         <p className="mt-4 text-sm leading-6 text-ink/70">
           Effective date: {effectiveDate}. This policy describes how Bike Fit Analyzer handles
           uploaded videos, extracted frames, pose analysis data, reports, and technical data. For
@@ -169,7 +174,7 @@ export default function PrivacyPage() {
         {sections.map((section) => (
           <section key={section.title} className="rounded-3xl border border-ink/10 bg-white/55 p-6">
             <h2 className="text-xl font-semibold">{section.title}</h2>
-            <div className="mt-4 space-y-3 text-sm leading-6 text-ink/75">
+            <div className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-6 text-ink/75 marker:font-bold marker:text-clay">
               {section.body.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}

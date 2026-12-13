@@ -161,6 +161,13 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 30 * 60_000;
 const ANALYZE_TIMEOUT_MS = 5 * 60_000;
 
+function fitUrl(fitId: string): string {
+  if (!/^fit_[a-zA-Z0-9_-]+$/.test(fitId)) {
+    throw new Error("Check the fit ID and try again.");
+  }
+  return `${API_URL}/fits/${fitId}`;
+}
+
 export function assetUrl(path: string): string {
   if (path.startsWith("http://") || path.startsWith("https://")) {
     return path;
@@ -184,7 +191,7 @@ async function fetchWithTimeout(
       throw new Error("The request timed out. Check your connection and try again.");
     }
 
-    throw error instanceof Error ? error : new Error("Network request failed.");
+    throw new Error("Could not reach the analysis service. Check your connection and try again.");
   } finally {
     clearTimeout(timeout);
   }
@@ -207,7 +214,7 @@ export async function uploadVideo(fitId: string, file: File): Promise<UploadVide
   formData.append("file", file);
 
   const response = await fetchWithTimeout(
-    `${API_URL}/fits/${fitId}/video`,
+    `${fitUrl(fitId)}/video`,
     {
       method: "POST",
       body: formData
@@ -219,7 +226,7 @@ export async function uploadVideo(fitId: string, file: File): Promise<UploadVide
 }
 
 export async function extractFrames(fitId: string, frameCount = 24): Promise<ExtractFramesResponse> {
-  const response = await fetchWithTimeout(`${API_URL}/fits/${fitId}/extract-frames`, {
+  const response = await fetchWithTimeout(`${fitUrl(fitId)}/extract-frames`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -231,7 +238,7 @@ export async function extractFrames(fitId: string, frameCount = 24): Promise<Ext
 }
 
 export async function getFitSession(fitId: string): Promise<FitSession> {
-  const response = await fetchWithTimeout(`${API_URL}/fits/${fitId}`, {
+  const response = await fetchWithTimeout(`${fitUrl(fitId)}`, {
     method: "GET",
     cache: "no-store"
   });
@@ -243,7 +250,7 @@ export async function saveSelectedFrames(
   fitId: string,
   request: SaveSelectedFramesRequest
 ): Promise<SaveSelectedFramesResponse> {
-  const response = await fetchWithTimeout(`${API_URL}/fits/${fitId}/selected-frames`, {
+  const response = await fetchWithTimeout(`${fitUrl(fitId)}/selected-frames`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -256,7 +263,7 @@ export async function saveSelectedFrames(
 
 export async function analyzeFitSession(fitId: string): Promise<AnalyzeFitResponse> {
   const response = await fetchWithTimeout(
-    `${API_URL}/fits/${fitId}/analyze`,
+    `${fitUrl(fitId)}/analyze`,
     {
       method: "POST",
       headers: {
@@ -271,7 +278,7 @@ export async function analyzeFitSession(fitId: string): Promise<AnalyzeFitRespon
 }
 
 export async function getFitReport(fitId: string): Promise<FitReport> {
-  const response = await fetchWithTimeout(`${API_URL}/fits/${fitId}/report`, {
+  const response = await fetchWithTimeout(`${fitUrl(fitId)}/report`, {
     method: "GET",
     cache: "no-store"
   });
@@ -301,9 +308,12 @@ async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const apiError = isApiErrorResponse(payload) ? payload.error : undefined;
     const message = apiError?.message ?? `Request failed with status ${response.status}.`;
-    throw new Error(apiError?.code ? `${apiError.code}: ${message}` : message);
+    throw new Error(message);
   }
 
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) || isApiErrorResponse(payload)) {
+    throw new Error("The analysis service returned an unexpected response. Please try again.");
+  }
   return payload as T;
 }
 

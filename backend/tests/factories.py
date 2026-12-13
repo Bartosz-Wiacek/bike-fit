@@ -25,7 +25,7 @@ def make_frames(dims: dict[str, tuple[int, int]] | None = None) -> list[Extracte
     frames = []
     for index in range(1, 4):
         frame_id = f"frame_{index:03d}"
-        width, height = (dims or {}).get(frame_id, (None, None))
+        width, height = (dims or {}).get(frame_id, (1000, 1000))
         frames.append(
             ExtractedFrame(
                 id=frame_id,
@@ -53,6 +53,9 @@ def make_pose_result(
 ) -> PoseResult:
     now = datetime.now(UTC)
     visibility_by_name = visibility or {}
+    # Fit synthetic unit-length limb vectors inside a square image.
+    if any(not 0 <= coordinate <= 1 for point in landmarks.values() for coordinate in point):
+        landmarks = {name: (0.25 + x / 4, 0.25 + y / 4) for name, (x, y) in landmarks.items()}
     return PoseResult(
         id=f"pose_{frame_type}_{frame_id}",
         fitSessionId="fit_test",

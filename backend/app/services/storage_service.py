@@ -15,6 +15,7 @@ from app.schemas import (
     SelectedFrames,
     VideoAsset,
 )
+from app.services.analysis_service import ANALYSIS_VERSION
 from app.services.object_storage_service import ObjectStorageService
 from app.services.storage_keys import metadata_key
 
@@ -40,7 +41,7 @@ class StorageService:
     def create_fit_session(self, request: CreateFitSessionRequest) -> FitSession:
         now = datetime.now(UTC)
         fit_session = FitSession(
-            id=f"fit_{uuid4().hex[:12]}",
+            id=f"fit_{uuid4().hex}",
             bikeType=request.bikeType,
             goal=request.goal,
             notes=request.notes,
@@ -76,8 +77,11 @@ class StorageService:
                 "status": "video_uploaded",
                 "updatedAt": datetime.now(UTC),
                 "video": video,
+                "selectedFrames": None,
+                "reportVersion": None,
             }
         )
+        self._write_extracted_frames(fit_session.id, [])
         self._write_fit_session(updated_fit_session)
         return updated_fit_session
 
@@ -90,6 +94,8 @@ class StorageService:
         updated_fit_session = fit_session.model_copy(
             update={
                 "status": "frames_extracted",
+                "selectedFrames": None,
+                "reportVersion": None,
                 "updatedAt": datetime.now(UTC),
             }
         )
@@ -141,6 +147,7 @@ class StorageService:
         updated_fit_session = fit_session.model_copy(
             update={
                 "status": "frames_selected",
+                "reportVersion": None,
                 "updatedAt": now,
                 "selectedFrames": selected_frame_ids,
             }
@@ -161,16 +168,19 @@ class StorageService:
     def attach_report(self, fit_session: FitSession, report: FitReport) -> FitSession:
         self._write_report(fit_session.id, report)
         status: FitSessionStatus = "failed" if report.summary and report.summary.status == "failed" else "completed"
-        return self.update_fit_session_status(fit_session, status)
+        return self.update_fit_session_status(fit_session, status, report_version=ANALYSIS_VERSION)
 
     def update_fit_session_status(
         self,
         fit_session: FitSession,
         status: FitSessionStatus,
+        *,
+        report_version: str | None = None,
     ) -> FitSession:
         updated_fit_session = fit_session.model_copy(
             update={
                 "status": status,
+                "reportVersion": report_version,
                 "updatedAt": datetime.now(UTC),
             }
         )

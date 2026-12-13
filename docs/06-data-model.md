@@ -431,22 +431,6 @@ Do not store:
 
 ## Versioning
 
-Add analysis versioning early.
-
-Fields to include later:
-
-```txt
-analysisVersion: string
-modelVersion: string
-rulesVersion: string
-```
-
-Example:
-
-```json
-{
-  "analysisVersion": "0.1.0",
-  "modelVersion": "mediapipe-pose-landmarker",
-  "rulesVersion": "starter-ranges-v1"
-}
-```
+Pose results carry `analysisVersion`. The internal session field `reportVersion`
+is set when a report is stored and cleared on input changes. Neither field is
+required from clients. Reanalysis always invokes inference on the selected images.

@@ -26,8 +26,7 @@ from app.services import angle_service
 from app.services.angle_service import InvalidAngleError
 from app.services.image_file_service import write_image_atomic
 from app.services.object_storage_service import ObjectStorageService
-from app.services.side_selection import BOTH_SIDES_LOW_CONFIDENCE
-
+from app.services.side_selection import BOTH_SIDES_LOW_CONFIDENCE, landmark_confidence
 
 ANGLE_COLOR = (69, 106, 182)
 SKELETON_COLOR = (190, 106, 45)
@@ -69,10 +68,6 @@ TORSO_BUCKETS = {
         (None, "very aggressive aero"),
     ),
 }
-LOW_CONFIDENCE_NOTE = (
-    "Landmark confidence was low for this measurement, "
-    "so treat it as a tentative signal and consider recording again."
-)
 SKELETON_CONNECTIONS = (
     ("shoulder", "elbow"),
     ("elbow", "wrist"),
@@ -152,8 +147,8 @@ class ReportService:
             ),
             createdAt=now,
         )
-        recommendations = self._recommendations(fit_session.id, measurements, fit_session.bikeType, now)
-        summary = self._summary(measurements, pose_results, recommendations)
+        summary = self._summary(measurements, pose_results)
+        recommendations = self._recommendations(fit_session.id, measurements, fit_session.bikeType, now, summary)
         self._write_angle_overlays(measurements, pose_by_type, frame_by_id)
 
         return FitReport(
@@ -272,7 +267,21 @@ class ReportService:
         measurements: FitMeasurement,
         bike_type: str,
         created_at: datetime,
+        summary: ReportSummary,
     ) -> list[Recommendation]:
+        if summary.status in {"failed", "low_confidence"}:
+            return [
+                Recommendation(
+                    id=f"rec_{fit_id}_recording_quality",
+                    fitSessionId=fit_id,
+                    area="recording_quality",
+                    severity="low",
+                    message="Check the selected frames before making adjustments.",
+                    nextAction="Record again with a clear side view, stable lighting, and the full rider visible.",
+                    createdAt=created_at,
+                )
+            ]
+
         recommendations: list[Recommendation] = []
         self._append_range_recommendation(
             recommendations,
@@ -346,20 +355,6 @@ class ReportService:
         )
         if torso_recommendation is not None:
             recommendations.append(torso_recommendation)
-        if any(self._is_low_confidence(measurement) for measurement in self._measurement_values(measurements)):
-            recommendations.append(
-                Recommendation(
-                    id=f"rec_{fit_id}_recording_quality",
-                    fitSessionId=fit_id,
-                    area="recording_quality",
-                    severity="low",
-                    message="Some landmark confidence was low, so measurements may be less reliable.",
-                    nextAction="Record again with a clear side view, stable lighting, and the full rider visible.",
-                    relatedMeasurement=None,
-                    createdAt=created_at,
-                )
-            )
-
         return recommendations
 
     def _append_range_recommendation(
@@ -377,17 +372,12 @@ class ReportService:
             return
 
         message, next_action = below if measurement.status == "below_range" else above
-        # No strong recommendations from low-confidence data: keep the finding
-        # tied to the measurement, but soften it and ask for a re-recording.
-        low_confidence = self._is_low_confidence(measurement)
-        if low_confidence:
-            message = f"{message} {LOW_CONFIDENCE_NOTE}"
         recommendations.append(
             Recommendation(
                 id=f"rec_{fit_id}_{measurement_name}",
                 fitSessionId=fit_id,
                 area=area,
-                severity="low" if low_confidence else "medium",
+                severity="medium",
                 message=message,
                 nextAction=next_action,
                 relatedMeasurement=measurement_name,
@@ -411,9 +401,6 @@ class ReportService:
             f"Your torso angle of {measurement.value} degrees is in the {label} range "
             f"of the starter interpretation for {bike_label} riding."
         )
-        if self._is_low_confidence(measurement):
-            message = f"{message} {LOW_CONFIDENCE_NOTE}"
-
         return Recommendation(
             id=f"rec_{fit_id}_torsoAngle",
             fitSessionId=fit_id,
@@ -441,7 +428,6 @@ class ReportService:
         self,
         measurements: FitMeasurement,
         pose_results: list[PoseResult],
-        recommendations: list[Recommendation],
     ) -> ReportSummary:
         values = self._measurement_values(measurements)
         if any(measurement.status == "invalid" for measurement in values) or any(not result.landmarks for result in pose_results):
@@ -537,12 +523,13 @@ class ReportService:
     ) -> dict[str, tuple[float, float]]:
         # MediaPipe coordinates are normalized per axis, so angles must be
         # computed in pixel space or non-square frames distort them.
-        if frame is None or not frame.width or not frame.height:
-            return {landmark.name: (landmark.x, landmark.y) for landmark in landmarks}
+        if frame is None or (frame.width or 0) <= 0 or (frame.height or 0) <= 0:
+            return {}
 
         return {
             landmark.name: (landmark.x * frame.width, landmark.y * frame.height)
             for landmark in landmarks
+            if 0 <= landmark.x <= 1 and 0 <= landmark.y <= 1
         }
 
     def _range_status(self, value: float, target_min: float, target_max: float) -> MeasurementStatus:
@@ -557,8 +544,10 @@ class ReportService:
         pose_result: PoseResult,
         landmark_names: tuple[str, ...],
     ) -> MeasurementConfidence:
+        if BOTH_SIDES_LOW_CONFIDENCE in pose_result.warnings:
+            return "low"
         visibilities = {
-            landmark.name: landmark.visibility or 0.0
+            landmark.name: landmark_confidence(landmark.visibility, landmark.presence)
             for landmark in pose_result.landmarks
         }
         return bucket_confidence(min(visibilities.get(name, 0.0) for name in landmark_names))
@@ -675,7 +664,7 @@ class ReportService:
 
         self._draw_skeleton(image, points)
         for name, measurement, point_names in annotations:
-            if measurement.status == "invalid" and measurement.value == 0:
+            if measurement.status == "invalid":
                 continue
 
             self._draw_angle_annotation(image, name, measurement, point_names, points)
@@ -813,7 +802,7 @@ class ReportService:
     def _pixel_point(self, landmark: PoseLandmark, width: int, height: int) -> tuple[int, int]:
         x = min(max(landmark.x, 0.0), 1.0)
         y = min(max(landmark.y, 0.0), 1.0)
-        return int(x * width), int(y * height)
+        return min(int(x * width), width - 1), min(int(y * height), height - 1)
 
     def _angle_degrees(self, vertex: tuple[int, int], point: tuple[int, int]) -> float:
         return (atan2(point[1] - vertex[1], point[0] - vertex[0]) * 180 / 3.141592653589793) % 360

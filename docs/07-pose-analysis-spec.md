@@ -26,6 +26,13 @@ MediaPipe Pose Landmarker
 
 The model should detect body landmarks from selected video frames.
 
+The default bundle is the official pretrained **Full v1** variant, pinned by URL
+and SHA-256 in `backend/scripts/download_mediapipe_model.py`. It replaces Lite
+after same-image validation exposed a knee-localization failure with Lite. Keep
+IMAGE mode and the three manual roles. Changing the default model requires an
+analysis-version bump and same-image regression checks; model visibility remains
+a confidence signal, not a calibrated anatomical error estimate.
+
 ## Input Frames
 
 The MVP uses three selected frames:
@@ -136,7 +143,18 @@ Minimum required landmarks:
 
 If a required landmark is below threshold, the measurement related to it should be marked as low confidence or invalid.
 
+Use the lower of visibility and presence when both exist. Missing visibility
+scores zero. Choose one side across all three frames. Use the minimum score
+among points needed for each angle. If both sides score poorly, downgrade all
+measurements. Withhold adjustment advice for low-confidence or failed reports.
+Exclude invalid and low-confidence measurements from comparisons.
+
 ## Angle Calculation
+
+Scale normalized coordinates by the decoded frame width and height first.
+Missing dimensions, out-of-frame points or degenerate vectors invalidate the
+affected angle. Never interpret a numeric placeholder as a measurement.
+
 
 Calculate the angle at point B using three points:
 

@@ -12,15 +12,14 @@ export default function HomePage() {
   return (
     <section className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
       <div className="rounded-3xl border border-ink/10 bg-paper/80 p-8 shadow-sm">
-        <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-clay">
-          Bike fit MVP
+        <p className="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-clay">
+          Indoor cycling
         </p>
         <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">
-          Check a side-view cycling position from a trainer video.
+          Review your riding position.
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-ink/75">
-          Upload a side-view cycling video from an indoor trainer, select the key frames, and
-          receive basic bike fit measurements and cautious rule-based suggestions.
+          Choose three frames from a side-view trainer video. Inspect five joint and torso angles, then compare them with your next ride.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
@@ -39,8 +38,8 @@ export default function HomePage() {
       </div>
 
       <aside className="rounded-3xl border border-ink/10 bg-white/45 p-6">
-        <h2 className="text-lg font-semibold">Documented MVP flow</h2>
-        <ol className="mt-4 space-y-3 text-sm leading-6 text-ink/75">
+        <h2 className="text-lg font-semibold">How it works</h2>
+        <ol className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-6 text-ink/75 marker:font-bold marker:text-clay">
           {flowSteps.map((step) => (
             <li key={step} className="rounded-2xl bg-paper/70 p-3">
               {step}

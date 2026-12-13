@@ -1,11 +1,11 @@
 "use client";
 
-import { FormEvent, useState, useTransition } from "react";
+import { type FormEvent, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  BikeType,
-  FitGoal,
+  type BikeType,
+  type FitGoal,
   createFitSession,
   extractFrames,
   uploadVideo
@@ -85,9 +85,9 @@ export default function NewAnalysisPage() {
       });
 
       setStatusMessage("Uploading video...");
-      const uploadResponse = await uploadVideo(fitSession.id, videoFile);
-      setFitId(uploadResponse.fitId);
-      setUploadedFilename(uploadResponse.video.filename);
+      await uploadVideo(fitSession.id, videoFile);
+      setFitId(fitSession.id);
+      setUploadedFilename(videoFile.name);
       setStatusMessage("Video uploaded. Extract candidate frames when ready.");
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Upload failed.");
@@ -119,14 +119,13 @@ export default function NewAnalysisPage() {
 
   return (
     <section className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-clay">New analysis</p>
+      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-clay lg:col-span-2">New analysis</p>
 
       <div className="rounded-3xl border border-ink/10 bg-paper/80 p-6">
         <h2 className="text-lg font-semibold">Before uploading</h2>
         <p className="mt-3 text-sm leading-6 text-ink/70">
           Use a side-view indoor trainer video. This tool provides basic measurements only and is
-          not a professional bike fit or medical diagnosis. The app is not intended for minors, and
-          this MVP does not provide a parental or guardian consent flow.
+          not a professional bike fit or medical diagnosis. For adults only.
         </p>
         <ul className="mt-4 space-y-3">
           {checklist.map((item) => (
@@ -138,16 +137,16 @@ export default function NewAnalysisPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="rounded-3xl border border-ink/10 bg-paper/80 p-6">
-        <h1 className="text-3xl font-bold tracking-tight">Create fit and upload video</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Upload your ride</h1>
         <p className="mt-3 text-sm leading-6 text-ink/70">
-          Create a fit session first, upload the video, then extract candidate frames for manual
-          selection.
+          Choose an MP4, MOV or WebM video. The default limits are 200 MB and 30 seconds.
         </p>
 
-        <div className="mt-6 grid gap-5">
+        <fieldset disabled={isSubmitting || isExtracting} className="mt-6 grid min-w-0 gap-5">
           <label className="grid gap-2 text-sm font-semibold">
             Bike type
             <select
+              disabled={fitId !== null}
               value={bikeType}
               onChange={(event) => setBikeType(event.target.value as BikeType)}
               className="rounded-2xl border border-ink/15 bg-white/70 px-4 py-3 font-normal text-ink outline-none focus:border-clay"
@@ -163,6 +162,7 @@ export default function NewAnalysisPage() {
           <label className="grid gap-2 text-sm font-semibold">
             Goal
             <select
+              disabled={fitId !== null}
               value={goal}
               onChange={(event) => setGoal(event.target.value as FitGoal)}
               className="rounded-2xl border border-ink/15 bg-white/70 px-4 py-3 font-normal text-ink outline-none focus:border-clay"
@@ -178,6 +178,8 @@ export default function NewAnalysisPage() {
           <label className="grid gap-2 text-sm font-semibold">
             Optional notes
             <textarea
+              maxLength={2000}
+              disabled={fitId !== null}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               rows={4}
@@ -205,7 +207,7 @@ export default function NewAnalysisPage() {
                 checked={hasAcceptedUploadTerms}
                 onChange={(event) => setHasAcceptedUploadTerms(event.target.checked)}
                 aria-describedby="upload-confirmation-help"
-                className="mt-1 h-4 w-4 rounded border-ink/30 text-ink accent-ink"
+                className="mt-1 h-4 w-4 shrink-0 rounded border-ink/30 text-ink accent-ink"
               />
               <div className="space-y-2 text-sm leading-6 text-ink/75">
                 <label htmlFor="upload-confirmation" className="font-semibold text-ink">
@@ -230,16 +232,16 @@ export default function NewAnalysisPage() {
               </div>
             </div>
           </div>
-        </div>
+        </fieldset>
 
         {error ? (
-          <p className="mt-5 rounded-2xl border border-red-900/20 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <p role="alert" className="mt-5 rounded-2xl border border-red-900/20 bg-red-50 px-4 py-3 text-sm text-red-900">
             {error}
           </p>
         ) : null}
 
         {statusMessage ? (
-          <p className="mt-5 rounded-2xl border border-moss/20 bg-white/60 px-4 py-3 text-sm text-ink/75">
+          <p role="status" className="mt-5 rounded-2xl border border-moss/20 bg-white/60 px-4 py-3 text-sm text-ink/75">
             {statusMessage}
           </p>
         ) : null}
@@ -254,7 +256,7 @@ export default function NewAnalysisPage() {
             disabled={isSubmitting || isExtracting || fitId !== null}
             className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting ? "Uploading..." : fitId ? "Video uploaded" : "Create fit and upload video"}
+            {isSubmitting ? "Uploading..." : fitId ? "Video uploaded" : "Upload your ride"}
           </button>
           <button
             type="button"

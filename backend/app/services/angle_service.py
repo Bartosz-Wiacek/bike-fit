@@ -21,6 +21,8 @@ def calculate_angle(point_a: Point2D, point_b: Point2D, point_c: Point2D) -> flo
 
     dot_product = vector_ba[0] * vector_bc[0] + vector_ba[1] * vector_bc[1]
     cosine = dot_product / (magnitude_ba * magnitude_bc)
+    if not math.isfinite(cosine):
+        raise InvalidAngleError("The angle requires finite coordinates.")
     clamped_cosine = max(-1.0, min(1.0, cosine))
 
     return math.degrees(math.acos(clamped_cosine))
@@ -39,6 +41,8 @@ def torsoAngle(landmarks: LandmarkMap) -> float:
     shoulder = landmarks["shoulder"]
     delta_x = shoulder[0] - hip[0]
     delta_y = shoulder[1] - hip[1]
+    if not math.isfinite(delta_x) or not math.isfinite(delta_y):
+        raise InvalidAngleError("The torso angle requires finite coordinates.")
     if delta_x == 0 and delta_y == 0:
         raise InvalidAngleError("Cannot calculate torso angle with duplicate hip and shoulder points.")
 
