@@ -26,6 +26,13 @@ MediaPipe Pose Landmarker
 
 The model should detect body landmarks from selected video frames.
 
+The default bundle is the official pretrained **Full v1** variant, pinned by URL
+and SHA-256 in `backend/scripts/download_mediapipe_model.py`. It replaces Lite
+after same-image validation exposed a knee-localization failure with Lite. Keep
+IMAGE mode and the three manual roles. Changing the default model requires an
+analysis-version bump and same-image regression checks; model visibility remains
+a confidence signal, not a calibrated anatomical error estimate.
+
 ## Input Frames
 
 The MVP uses three selected frames:

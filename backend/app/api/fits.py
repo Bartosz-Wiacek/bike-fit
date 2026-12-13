@@ -266,6 +266,10 @@ def _measurement_differences(
         after = getattr(after_measurements, measurement_name, None)
         if before is None or after is None:
             continue
+        # Invalid values can be failure sentinels or rejected computed angles,
+        # rather than measurements. This also applies to stored legacy reports.
+        if before.status == "invalid" or after.status == "invalid":
+            continue
 
         differences[measurement_name] = CompareMeasurementDifference(
             before=before.value,
