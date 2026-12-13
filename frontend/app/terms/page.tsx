@@ -126,10 +126,15 @@ export default function TermsPage() {
   return (
     <article className="mx-auto max-w-3xl">
       <div className="rounded-3xl border border-ink/10 bg-paper/80 p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-clay">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-clay">
           Terms and disclaimer
         </p>
         <h1 className="mt-4 text-4xl font-bold tracking-tight">Terms and Disclaimer</h1>
+        {(!process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL || process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL === "contact@example.com") && (
+          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+            Local installation. The contact details below are examples. Manage stored data on the computer running the app.
+          </p>
+        )}
         <p className="mt-4 text-sm leading-6 text-ink/70">
           Effective date: {effectiveDate}. These terms explain how you may use Bike Fit Analyzer,
           what the service does not promise, and what responsibilities apply when you upload a
@@ -141,7 +146,7 @@ export default function TermsPage() {
         {sections.map((section) => (
           <section key={section.title} className="rounded-3xl border border-ink/10 bg-white/55 p-6">
             <h2 className="text-xl font-semibold">{section.title}</h2>
-            <div className="mt-4 space-y-3 text-sm leading-6 text-ink/75">
+            <div className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-6 text-ink/75 marker:font-bold marker:text-clay">
               {section.body.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}

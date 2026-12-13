@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Bike Fit Analyzer",
-  description: "Side-view trainer video bike fit checker MVP"
+  description: "Review your cycling position using a side-view trainer video."
 };
 
 const navItems = [

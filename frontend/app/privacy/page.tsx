@@ -37,7 +37,7 @@ const sections = [
     title: "Data we collect",
     body: [
       "Uploaded video file, including any person, bike, room, sound, metadata, or other details visible or contained in the file.",
-      "Video metadata such as filename, file type, file size, duration, frame rate, width, and height.",
+      "Video metadata such as file type, file size, duration, frame rate, width, and height.",
       "Bike type, fit goal, and optional notes that you enter.",
       "Extracted frame images selected from the uploaded video.",
       "Pose landmarks, confidence values, calculated angles, warnings, overlays, recommendations, report data, timestamps, and fit session identifiers.",
@@ -89,7 +89,7 @@ const sections = [
       "The app may use hosting and infrastructure providers to run the frontend, backend, object storage, logs, and security services.",
       "By default the app stores data on the backend computer. Operators may configure a private S3-compatible bucket instead.",
       "These providers process data only to operate the service and may store or access technical logs according to their own infrastructure and security practices.",
-      "If providers or regions change, this policy should be updated before the change is used for public traffic."
+      "Ask your operator which storage provider is in use before uploading."
     ]
   },
   {
@@ -128,7 +128,7 @@ const sections = [
   {
     title: "Security",
     body: [
-      "The app should use HTTPS, private object storage, non-public media paths, short retention windows, upload limits, and limited operational logging.",
+      "Anyone with the fit ID and access to the server can view session data and images. Keep IDs and report links private.",
       "No internet service can guarantee perfect security. Upload only videos that you are comfortable processing through this service."
     ]
   },
@@ -154,10 +154,15 @@ export default function PrivacyPage() {
   return (
     <article className="mx-auto max-w-3xl">
       <div className="rounded-3xl border border-ink/10 bg-paper/80 p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-clay">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-clay">
           Privacy policy
         </p>
         <h1 className="mt-4 text-4xl font-bold tracking-tight">Privacy Policy</h1>
+        {(!process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL || process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL === "contact@example.com") && (
+          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+            Local installation. The contact details below are examples. Manage stored data on the computer running the app.
+          </p>
+        )}
         <p className="mt-4 text-sm leading-6 text-ink/70">
           Effective date: {effectiveDate}. This policy describes how Bike Fit Analyzer handles
           uploaded videos, extracted frames, pose analysis data, reports, and technical data. For
@@ -169,7 +174,7 @@ export default function PrivacyPage() {
         {sections.map((section) => (
           <section key={section.title} className="rounded-3xl border border-ink/10 bg-white/55 p-6">
             <h2 className="text-xl font-semibold">{section.title}</h2>
-            <div className="mt-4 space-y-3 text-sm leading-6 text-ink/75">
+            <div className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-6 text-ink/75 marker:font-bold marker:text-clay">
               {section.body.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}

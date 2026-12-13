@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { FitReportFrame, FrameType, assetUrl } from "@/lib/api";
+import { type FitReportFrame, type FrameType, assetUrl } from "@/lib/api";
 
 type ReportFrameGalleryProps = {
   frames: Record<FrameType, FitReportFrame>;
@@ -23,36 +23,16 @@ type PreviewFrame = {
 
 export function ReportFrameGallery({ frames }: ReportFrameGalleryProps) {
   const [previewFrame, setPreviewFrame] = useState<PreviewFrame | null>(null);
-  // Set after mount so the server and client render the same initial markup
-  // (Date.now() during render would differ and break hydration). The value
-  // still busts any stale cached overlay from a previous analysis of this fit.
-  const [cacheKey, setCacheKey] = useState<number | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setCacheKey(Date.now());
-  }, []);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (!previewFrame) {
       return;
     }
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setPreviewFrame(null);
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      previouslyFocused?.focus();
-    };
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
   }, [previewFrame]);
 
   return (
@@ -79,9 +59,9 @@ export function ReportFrameGallery({ frames }: ReportFrameGalleryProps) {
                 className="block w-full text-left"
               >
                 <img
-                  src={cacheBust(assetUrl(imageUrl), cacheKey)}
+                  src={assetUrl(imageUrl)}
                   alt={`${frameType.label} ${frame.frameId}`}
-                  className="aspect-video w-full bg-white/50 object-cover transition hover:opacity-90"
+                  className="aspect-video w-full bg-white/50 object-contain transition hover:opacity-90"
                 />
               </button>
               <div className="p-4">
@@ -101,18 +81,14 @@ export function ReportFrameGallery({ frames }: ReportFrameGalleryProps) {
       </div>
 
       {previewFrame ? (
-        <div
+        <dialog
           ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
+          onCancel={() => setPreviewFrame(null)}
           aria-label={`${previewFrame.label} preview`}
-          tabIndex={-1}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/75 p-4 outline-none"
-          onClick={() => setPreviewFrame(null)}
+          className="m-auto w-[94vw] max-w-5xl rounded-3xl bg-paper text-ink backdrop:bg-ink/75"
         >
           <div
             className="max-h-[92vh] w-full max-w-6xl overflow-auto rounded-3xl bg-paper shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 p-4">
               <div>
@@ -128,7 +104,7 @@ export function ReportFrameGallery({ frames }: ReportFrameGalleryProps) {
               </button>
             </div>
             <img
-              src={cacheBust(assetUrl(previewFrame.imageUrl), cacheKey)}
+              src={assetUrl(previewFrame.imageUrl)}
               alt={`${previewFrame.label} ${previewFrame.frameId}`}
               className="max-h-[78vh] w-full bg-white/50 object-contain"
             />
@@ -138,17 +114,8 @@ export function ReportFrameGallery({ frames }: ReportFrameGalleryProps) {
                 : "Showing original selected frame."}
             </p>
           </div>
-        </div>
+        </dialog>
       ) : null}
     </>
   );
-}
-
-function cacheBust(url: string, cacheKey: number | null): string {
-  if (cacheKey === null) {
-    return url;
-  }
-
-  const separator = url.includes("?") ? "&" : "?";
-  return `${url}${separator}v=${cacheKey}`;
 }

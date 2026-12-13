@@ -1,10 +1,10 @@
 "use client";
 
-import { FormEvent, useState, useTransition } from "react";
+import { type FormEvent, useState, useTransition } from "react";
 
 import {
-  CompareSessionsResponse,
-  MeasurementName,
+  type CompareSessionsResponse,
+  type MeasurementName,
   compareFitSessions
 } from "@/lib/api";
 
@@ -27,6 +27,11 @@ export default function ComparePage() {
     event.preventDefault();
     const before = beforeFitId.trim();
     const after = afterFitId.trim();
+    setComparison(null);
+    if (before && before === after) {
+      setError("Choose two different recordings.");
+      return;
+    }
     if (!before || !after) {
       setError("Enter both fit IDs before comparing.");
       return;
@@ -45,11 +50,10 @@ export default function ComparePage() {
 
   return (
     <section className="max-w-5xl">
-      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-clay">Compare</p>
+      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-clay">Compare</p>
       <h1 className="mt-3 text-3xl font-bold tracking-tight">Before and after comparison</h1>
       <p className="mt-4 max-w-3xl text-ink/75">
-        Enter two completed fit session IDs to compare shared angle measurements. Keep this simple
-        for the MVP: before, after, and degree change.
+        Copy the private ID from each report. Only angles with medium or high confidence in both reports are shown.
       </p>
 
       <form
@@ -60,7 +64,8 @@ export default function ComparePage() {
           <span className="text-sm font-semibold">Before fit ID</span>
           <input
             value={beforeFitId}
-            onChange={(event) => setBeforeFitId(event.target.value)}
+            disabled={isPending}
+            onChange={(event) => { setComparison(null); setError(null); setBeforeFitId(event.target.value); }}
             placeholder="fit_..."
             className="mt-2 w-full rounded-2xl border border-ink/15 bg-white/70 px-4 py-3 text-sm outline-none focus:border-clay"
           />
@@ -69,7 +74,8 @@ export default function ComparePage() {
           <span className="text-sm font-semibold">After fit ID</span>
           <input
             value={afterFitId}
-            onChange={(event) => setAfterFitId(event.target.value)}
+            disabled={isPending}
+            onChange={(event) => { setComparison(null); setError(null); setAfterFitId(event.target.value); }}
             placeholder="fit_..."
             className="mt-2 w-full rounded-2xl border border-ink/15 bg-white/70 px-4 py-3 text-sm outline-none focus:border-clay"
           />
@@ -84,7 +90,7 @@ export default function ComparePage() {
       </form>
 
       {error ? (
-        <p className="mt-6 rounded-2xl border border-red-900/20 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <p role="alert" className="mt-6 rounded-2xl border border-red-900/20 bg-red-50 px-4 py-3 text-sm text-red-900">
           {error}
         </p>
       ) : null}
@@ -100,31 +106,28 @@ export default function ComparePage() {
             <p className="mt-2 text-ink/75">{comparison.summary}</p>
           </div>
 
-          <div className="mt-5 overflow-hidden rounded-3xl border border-ink/10 bg-paper/80">
-            <div className="grid grid-cols-[1.3fr_1fr_1fr_1fr] gap-3 border-b border-ink/10 bg-white/40 px-4 py-3 text-sm font-semibold">
-              <span>Measurement</span>
-              <span>Before</span>
-              <span>After</span>
-              <span>Change</span>
-            </div>
-            {measurements.map((measurement) => {
-              const difference = comparison.differences[measurement.key];
-              if (!difference) {
-                return null;
-              }
-
-              return (
-                <div
-                  key={measurement.key}
-                  className="grid grid-cols-[1.3fr_1fr_1fr_1fr] gap-3 border-b border-ink/10 px-4 py-3 text-sm last:border-b-0"
-                >
-                  <span className="font-semibold">{measurement.label}</span>
-                  <span>{formatDegrees(difference.before)}</span>
-                  <span>{formatDegrees(difference.after)}</span>
-                  <span className="font-semibold">{formatChange(difference.change)}</span>
-                </div>
-              );
-            })}
+          <div className="mt-5 overflow-x-auto rounded-3xl border border-ink/10 bg-paper/80">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">Shared angles in degrees</caption>
+              <thead className="bg-white/40">
+                <tr>{["Angle", "Before", "After", "Change"].map(label =>
+                  <th scope="col" className="p-2 sm:p-4" key={label}>{label}</th>
+                )}</tr>
+              </thead>
+              <tbody>
+                {measurements.map(({key, label}) => {
+                  const value = comparison.differences[key];
+                  return value ? (
+                    <tr key={key} className="border-t border-ink/10">
+                      <th scope="row" className="p-2 sm:p-4">{label}</th>
+                      <td className="p-2 sm:p-4">{formatDegrees(value.before)}</td>
+                      <td className="p-2 sm:p-4">{formatDegrees(value.after)}</td>
+                      <td className="p-2 font-semibold sm:p-4">{formatChange(value.change)}</td>
+                    </tr>
+                  ) : null;
+                })}
+              </tbody>
+            </table>
           </div>
         </section>
       ) : null}
@@ -133,15 +136,15 @@ export default function ComparePage() {
 }
 
 function formatDegrees(value: number): string {
-  return `${formatNumber(value)} degrees`;
+  return `${formatNumber(value)}°`;
 }
 
 function formatChange(value: number): string {
   if (value > 0) {
-    return `+${formatNumber(value)} degrees`;
+    return `+${formatNumber(value)}°`;
   }
 
-  return `${formatNumber(value)} degrees`;
+  return `${formatNumber(value)}°`;
 }
 
 function formatNumber(value: number): string {
