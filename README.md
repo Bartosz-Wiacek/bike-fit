@@ -1,24 +1,23 @@
 # Bike Fit Analyzer
 
-Review a cycling position from a short side-view video. Choose three frames, inspect the detected joints on the original images, and compare angles across two recordings.
+Measure five angles from a side-view cycling video and compare your position across two recordings.
 
 **Next.js · React · TypeScript · FastAPI · OpenCV · MediaPipe**
 
-![Bike Fit Analyzer home screen with the recording workflow](docs/screenshots/home.png)
+## Example report
+
+In this triathlon recording, the knee angle falls below the starter range while the shoulder angle falls within it.
+
+| Knee at the bottom of the pedal stroke | Shoulder in the aero position |
+| :---: | :---: |
+| ![Hip, knee and ankle landmarks at the bottom of the pedal stroke](docs/screenshots/fit-bottom.jpg) | ![Hip, shoulder and elbow landmarks in a stable aero position](docs/screenshots/fit-stable.jpg) |
+| ![Knee angle of 134.8°, below the 138–150° range](docs/screenshots/fit-knee.jpg) | ![Shoulder angle of 90.3°, within the 75–105° range](docs/screenshots/fit-shoulder.jpg) |
 
 ## From a video to a report
 
-1. Record a steady side view of the entire rider and bike on an indoor trainer. Choose road or triathlon/aero and upload an MP4, MOV or WebM. The default limits are 200 MiB and 30 seconds.
-2. OpenCV samples up to 24 frames in the UI. Enlarge any candidate and select the bottom and top of the pedal stroke plus a representative riding posture.
-3. MediaPipe Pose Landmarker Full runs on the CPU for those three images. The backend chooses one body side across the session and draws overlays so you can check joint placement.
-4. Review the report and its warnings. Save the private fit ID to compare with a second recording under similar conditions. The comparison shows the signed difference in degrees for each eligible angle.
-
-<details>
-<summary>Recording checklist and upload form</summary>
-
-![New analysis page with recording tips and an empty upload form](docs/screenshots/upload.png)
-
-</details>
+1. **Record** a steady side view of the entire rider and bike on an indoor trainer. Choose road or triathlon/aero and upload an MP4, MOV or WebM (up to 200 MiB and 30 seconds by default).
+2. **Choose three frames** from up to 24 candidates. Select the bottom and top of the pedal stroke and a stable riding position for torso, shoulder and elbow measurements.
+3. **Check the overlays** against the original frames and review the warnings. Keep the fit ID private and use it to compare angles with a second recording under similar conditions.
 
 ## Architecture
 
@@ -35,7 +34,7 @@ flowchart LR
     API -->|Report or comparison| UI
 ```
 
-The [API routes](backend/app/api/fits.py) coordinate storage, extraction and analysis. The frontend consumes the [typed API client](frontend/lib/api.ts). The detector supplies landmarks. All angle calculations and recommendations are deterministic Python functions.
+The [typed client](frontend/lib/api.ts) calls [FastAPI routes](backend/app/api/fits.py) for frame extraction and analysis. MediaPipe detects joints on the CPU. Python calculates the angles and applies deterministic fit rules.
 
 | Selected frame | Measurement | Geometry |
 | --- | --- | --- |
@@ -47,10 +46,10 @@ The [API routes](backend/app/api/fits.py) coordinate storage, extraction and ana
 
 ### Engineering decisions
 
-- **Preserve image geometry.** A normalized displacement of 0.1 spans different distances on the two axes of a portrait frame. [Report generation](backend/app/services/report_service.py) scales each axis by its decoded dimension before computing angles. Missing dimensions invalidate the measurement.
-- **Keep uncertainty visible.** Each angle uses its weakest required landmark, taking presence into account when available. Low-confidence and failed reports only suggest checking the recording. Comparison skips invalid and low-confidence values on either side while preserving a valid zero.
-- **Recompute on demand.** Frame IDs can repeat after extraction. Running analysis again processes the three selected images afresh. Input changes invalidate the session’s report version. Older reports must be regenerated.
-- **Keep the model reproducible.** The [download script](backend/scripts/download_mediapipe_model.py) verifies the pinned Full v1 bundle against SHA-256. No account, paid API, custom training or inference service is required.
+- **Image geometry.** [Report generation](backend/app/services/report_service.py) converts landmarks to pixel coordinates before calculating angles. Missing frame dimensions invalidate the measurement.
+- **Confidence.** The weakest required landmark determines each angle’s confidence. Comparisons skip invalid and low-confidence measurements but preserve valid zeros.
+- **Reanalysis.** Changing inputs invalidates the report. Each run processes the selected images again, even if frame IDs repeat.
+- **Reproducibility.** The [download script](backend/scripts/download_mediapipe_model.py) verifies the pinned Full v1 model against SHA-256. Analysis runs locally without a paid API or custom training.
 
 ## Run locally
 
