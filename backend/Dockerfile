@@ -11,6 +11,8 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY scripts/download_mediapipe_model.py scripts/
 RUN python scripts/download_mediapipe_model.py
+RUN apt-get update && apt-get install -y --no-install-recommends libgles2 libegl1 \
+    && rm -rf /var/lib/apt/lists/*
 COPY app/ app/
 
 RUN useradd --create-home bikefit && mkdir data uploads && chown bikefit data uploads
