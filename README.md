@@ -6,13 +6,12 @@ Measure five angles from a side-view cycling video and compare your position acr
 
 ## Example report
 
-Two frames from the same triathlon recording show how the knee and hip angles are measured at opposite points in the pedal stroke.
+In this triathlon recording, the knee angle falls below the starter range while the shoulder angle falls within it.
 
-| Knee at the bottom · 134.8° | Hip at the top · 41.3° |
+| Knee at the bottom of the pedal stroke | Shoulder in the aero position |
 | :---: | :---: |
-| ![Side view with the hip, knee and ankle connected at the bottom of the pedal stroke](docs/screenshots/fit-bottom.jpg) | ![Side view with the shoulder, hip and knee connected at the top of the pedal stroke](docs/screenshots/fit-top.jpg) |
-
-![Report showing the knee and hip angles below the starter ranges of 138–150° and 45–65° respectively](docs/screenshots/fit-measurements.jpg)
+| ![Hip, knee and ankle landmarks at the bottom of the pedal stroke](docs/screenshots/fit-bottom.jpg) | ![Hip, shoulder and elbow landmarks in a stable aero position](docs/screenshots/fit-stable.jpg) |
+| ![Knee angle of 134.8°, below the 138–150° range](docs/screenshots/fit-knee.jpg) | ![Shoulder angle of 90.3°, within the 75–105° range](docs/screenshots/fit-shoulder.jpg) |
 
 ## From a video to a report
 
