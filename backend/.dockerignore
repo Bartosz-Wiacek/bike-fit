@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!app/
+!scripts/
+scripts/*
+!scripts/download_mediapipe_model.py
+**/__pycache__/
+**/*.pyc
+**/.env*
